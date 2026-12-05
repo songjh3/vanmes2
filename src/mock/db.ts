@@ -1,0 +1,94 @@
+import { createSeedData, type DBShape } from './seed'
+import type { Entity } from '@/types'
+
+const STORAGE_KEY = 'mes-demo-db-v1'
+
+let db: DBShape = load()
+
+function load(): DBShape {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.factory)) {
+        // 版本迁移：为旧版本数据补齐「数据权限」字段，保留用户已有演示数据
+        const users: Entity[] = parsed.sysUser || []
+        if (users.some(u => !u.dataPermissions)) {
+          const seedUsers = createSeedData().sysUser
+          users.forEach(u => {
+            const s = seedUsers.find(x => x.id === u.id)
+            if (!u.dataPermissions) u.dataPermissions = s?.dataPermissions || { factory: [], workshop: [], line: [], station: [] }
+          })
+        }
+        return parsed
+      }
+    }
+  } catch { /* 损坏数据回退种子 */ }
+  const seed = createSeedData()
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seed)) } catch { /* 隐私模式忽略 */ }
+  return seed
+}
+
+export function persist() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)) } catch { /* ignore */ }
+}
+
+export function getDB(): DBShape { return db }
+
+export function table(name: string): Entity[] {
+  if (!db[name]) db[name] = []
+  return db[name]
+}
+
+export function nextId(name: string): number {
+  const rows = table(name)
+  return rows.length ? Math.max(...rows.map(r => Number(r.id) || 0)) + 1 : 1
+}
+
+export function findById(name: string, id: number | string): Entity | undefined {
+  return table(name).find(r => String(r.id) === String(id))
+}
+
+export function insert(name: string, row: Entity): Entity {
+  const entity = { ...row, id: nextId(name) }
+  table(name).unshift(entity)
+  persist()
+  return entity
+}
+
+export function update(name: string, id: number | string, patch: Partial<Entity>): Entity | undefined {
+  const row = findById(name, id)
+  if (!row) return undefined
+  Object.assign(row, patch)
+  persist()
+  return row
+}
+
+export function remove(name: string, id: number | string): boolean {
+  const idx = table(name).findIndex(r => String(r.id) === String(id))
+  if (idx < 0) return false
+  table(name).splice(idx, 1)
+  persist()
+  return true
+}
+
+export function resetDB() {
+  db = createSeedData()
+  persist()
+}
+
+export function param(key: string, fallback = ''): string {
+  const row = table('sysParam').find(p => p.key === key)
+  return row ? String(row.value) : fallback
+}
+
+export function setParam(key: string, value: string) {
+  const row = table('sysParam').find(p => p.key === key)
+  if (row) { row.value = value; persist() }
+}
+
+export function refLabel(resource: string, id: any, field = 'name'): string {
+  if (id === undefined || id === null || id === '') return '—'
+  const row = findById(resource, id)
+  return row ? String(row[field] ?? row.code ?? row.id) : String(id)
+}

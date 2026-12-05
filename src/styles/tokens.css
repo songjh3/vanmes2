@@ -1,0 +1,117 @@
+/* ============================================================
+   MES Design Tokens — Industrial Utilitarian
+   工业实用风：深板岩 / 石油绿 / 铁锈橙
+   ============================================================ */
+:root {
+  /* Brand */
+  --brand-900: #0b3b3d;
+  --brand-800: #0d4a4c;
+  --brand-700: #10605f;
+  --brand-600: #127673;
+  --brand-500: #19908a;
+  --brand-300: #7bc2bb;
+  --brand-100: #d9eeea;
+  --brand-50: #f0f8f6;
+
+  --accent-700: #9d4a20;
+  --accent-600: #b95a28;
+  --accent-500: #d2733a;
+  --accent-100: #fae9dd;
+  --accent-50: #fdf5ef;
+
+  /* Neutral / Steel */
+  --steel-950: #101a24;
+  --steel-900: #162431;
+  --steel-800: #1d3140;
+  --steel-700: #2a4253;
+  --steel-600: #476174;
+  --steel-500: #6c8394;
+  --steel-400: #98a9b6;
+  --steel-300: #c2cdd5;
+  --steel-200: #dde4e9;
+  --steel-100: #eef2f4;
+  --steel-50: #f6f8f9;
+
+  /* Semantic */
+  --success: #2f7d5b;
+  --success-bg: #e6f4ec;
+  --warning: #b48020;
+  --warning-bg: #fbf1dc;
+  --danger: #ba4a3e;
+  --danger-bg: #fae9e6;
+  --info: #2d6f97;
+  --info-bg: #e6f0f7;
+  --neutral-bg: #eef2f4;
+
+  /* Typography */
+  --font-display: 'Bahnschrift', 'DIN Alternate', 'Segoe UI Variable Display', 'Microsoft YaHei', sans-serif;
+  --font-body: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', 'SFMono-Regular', monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 26px;
+  --fs-3xl: 34px;
+
+  /* Space */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* Radius / shadow */
+  --r-sm: 3px;
+  --r-md: 5px;
+  --r-lg: 8px;
+  --shadow-sm: 0 1px 2px rgba(16, 26, 36, 0.06);
+  --shadow-md: 0 4px 14px rgba(16, 26, 36, 0.09);
+  --shadow-lg: 0 12px 32px rgba(16, 26, 36, 0.16);
+
+  /* Layout */
+  --sidebar-w: 224px;
+  --sidebar-w-collapsed: 60px;
+  --header-h: 56px;
+  --tabs-h: 38px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 150ms;
+  --t-normal: 260ms;
+
+  /* Element Plus overrides */
+  --el-color-primary: #127673;
+  --el-color-primary-light-3: #3e9691;
+  --el-color-primary-light-5: #79b4b0;
+  --el-color-primary-light-7: #a9d2ce;
+  --el-color-primary-light-8: #c6e1de;
+  --el-color-primary-light-9: #e3f1ef;
+  --el-color-primary-dark-2: #0d5d5b;
+  --el-color-success: #2f7d5b;
+  --el-color-warning: #b48020;
+  --el-color-danger: #ba4a3e;
+  --el-color-info: #6c8394;
+  --el-font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  --el-font-size-base: 13px;
+  --el-border-radius-base: 5px;
+  --el-border-radius-small: 3px;
+  --el-border-color: #dde4e9;
+  --el-border-color-light: #e9eef1;
+  --el-border-color-lighter: #f1f4f6;
+  --el-text-color-primary: #1d3140;
+  --el-text-color-regular: #476174;
+  --el-text-color-secondary: #6c8394;
+  --el-text-color-placeholder: #98a9b6;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f6f8f9;
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: #f6f8f9;
+  --el-fill-color-lighter: #fafbfc;
+  --el-box-shadow-light: 0 1px 2px rgba(16, 26, 36, 0.06);
+}

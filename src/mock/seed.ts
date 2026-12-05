@@ -1,0 +1,564 @@
+import type { Entity } from '@/types'
+
+/* ---------------- 确定性伪随机，保证演示数据稳定 ---------------- */
+let _seed = 20261205
+function rnd() {
+  _seed |= 0; _seed = (_seed + 0x6D2B79F5) | 0
+  let t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+const pick = <T>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)]
+const int = (min: number, max: number) => Math.floor(rnd() * (max - min + 1)) + min
+const pad = (n: number, len = 3) => String(n).padStart(len, '0')
+const BASE = new Date('2026-12-05T08:00:00')
+function d(offsetDays: number, hour = 8) {
+  const dt = new Date(BASE)
+  dt.setDate(dt.getDate() + offsetDays)
+  dt.setHours(hour, int(0, 59), 0, 0)
+  return dt.toISOString().slice(0, 16).replace('T', ' ')
+}
+function day(offsetDays: number) {
+  const dt = new Date(BASE)
+  dt.setDate(dt.getDate() + offsetDays)
+  return dt.toISOString().slice(0, 10)
+}
+
+export interface DBShape {
+  [key: string]: Entity[]
+}
+
+export function createSeedData(): DBShape {
+  _seed = 20261205
+  const db: DBShape = {}
+
+  /* ---------------- 基础数据 ---------------- */
+  db.factory = [
+    { id: 1, code: 'F01', name: '顺德总部工厂', address: '广东省佛山市顺德区高新技术产业开发区', status: '1', createTime: d(-120) },
+    { id: 2, code: 'F02', name: '中山制造基地', address: '广东省中山市火炬开发区制造大道 18 号', status: '1', createTime: d(-100) },
+  ]
+
+  db.workshop = [
+    { id: 1, factoryId: 1, code: 'W01', name: '总装一车间', status: '1' },
+    { id: 2, factoryId: 1, code: 'W02', name: '总装二车间', status: '1' },
+    { id: 3, factoryId: 2, code: 'W03', name: '前工序车间', status: '1' },
+  ]
+
+  db.line = [
+    { id: 1, workshopId: 1, code: 'L01', name: '总装一线', status: '1' },
+    { id: 2, workshopId: 1, code: 'L02', name: '总装二线', status: '1' },
+    { id: 3, workshopId: 2, code: 'L03', name: '总装三线', status: '1' },
+    { id: 4, workshopId: 3, code: 'L04', name: '钣金前工序线', status: '1' },
+    { id: 5, workshopId: 3, code: 'L05', name: '铜管前工序线', status: '1' },
+    { id: 6, workshopId: 3, code: 'L06', name: '注塑前工序线', status: '0' },
+  ]
+
+  const stationTypes = ['上料', '装配', '检测', '包装', '入库']
+  db.station = []
+  let sid = 1
+  for (const line of db.line) {
+    for (let i = 1; i <= 3; i++) {
+      db.station.push({
+        id: sid++, lineId: line.id, code: `S${pad(sid - 1)}`,
+        name: `${line.name}·${stationTypes[i - 1]}站`,
+        processType: stationTypes[i - 1], status: line.status,
+      })
+    }
+  }
+
+  const materialDefs: Array<[string, string, string, string, string]> = [
+    ['M001', '燃气热水器整机', 'JSQ30-16L', '台', '成品'],
+    ['M002', '燃气壁挂炉整机', 'L1PB26-B', '台', '成品'],
+    ['M003', '燃烧器组件', 'BRN-16A', '套', '关键件'],
+    ['M004', '热交换器', 'HEX-CU16', '件', '关键件'],
+    ['M005', '风机电机', 'FAN-220V', '台', '关键件'],
+    ['M006', '控制器 PCBA', 'PCB-CTRL-V3', '块', '关键件'],
+    ['M007', '进出水管组件', 'PIPE-INOUT', '套', '普通件'],
+    ['M008', '外壳钣金件', 'SHELL-16L', '件', '普通件'],
+    ['M009', '无氧铜管', 'CU-DN15', '米', '原材料'],
+    ['M010', 'ABS 塑料粒子', 'ABS-757', 'kg', '原材料'],
+  ]
+  db.material = materialDefs.map((m, i) => ({
+    id: i + 1, code: m[0], name: m[1], spec: m[2], unit: m[3], type: m[4],
+    status: '1', createTime: d(-90 + i),
+  }))
+
+  db.containerType = [
+    { id: 1, code: 'CT01', name: '工装车', desc: '总装线边周转', status: '1' },
+    { id: 2, code: 'CT02', name: '托盘', desc: '关键件防磕碰周转', status: '1' },
+    { id: 3, code: 'CT03', name: '周转箱', desc: '小件通用周转', status: '1' },
+  ]
+
+  db.container = []
+  let cid = 1
+  for (const ct of db.containerType) {
+    for (let i = 1; i <= 4; i++) {
+      db.container.push({
+        id: cid++, code: `${ct.code}-${pad(i)}`,
+        name: `${ct.name} ${pad(i)} 号`,
+        typeId: ct.id, location: pick(['总装一车间线边', '总装二车间线边', '前工序车间缓存区', '成品仓']),
+        status: '1',
+      })
+    }
+  }
+
+  db.capacity = []
+  let capId = 1
+  for (const m of db.material) {
+    const base = m.type === '成品' ? 30 : m.type === '关键件' ? 120 : 300
+    for (const ct of db.containerType) {
+      const factor = ct.id === 1 ? 1 : ct.id === 2 ? 0.6 : 0.35
+      db.capacity.push({
+        id: capId++, materialId: m.id, containerTypeId: ct.id,
+        capacity: Math.max(1, Math.round(base * factor)), status: '1', remark: '',
+      })
+    }
+  }
+
+  /* ---------------- 总装：生产计划 / 工单 / 条码 ---------------- */
+  db.productionPlan = []
+  const planProd = [1, 1, 2, 1, 2, 1, 1, 2, 1, 1, 2, 1]
+  for (let i = 0; i < 12; i++) {
+    const source = i < 5 ? 'ERP' : i < 8 ? '外部接入' : '手工'
+    const sync = source === '手工' ? '未同步' : i === 10 ? '同步失败' : '同步成功'
+    db.productionPlan.push({
+      id: i + 1, planNo: `PP${day(-14 + i).replace(/-/g, '')}-${pad(i + 1)}`,
+      materialId: planProd[i], qty: int(200, 900),
+      startTime: d(-14 + i, 8), endTime: d(-11 + i, 18),
+      source, syncStatus: sync,
+      status: i < 6 ? '已排产' : i < 10 ? '待排产' : '计划完成',
+      remark: sync === '同步失败' ? 'ERP 接口超时，待重试' : '',
+      createTime: d(-14 + i),
+    })
+  }
+
+  db.productionOrder = []
+  let orderId = 1
+  for (let i = 0; i < 10; i++) {
+    const plan = db.productionPlan[i]
+    const qty = Math.round(plan.qty * (i % 3 === 2 ? 0.5 : 1))
+    const status = i < 2 ? '已完成' : i < 5 ? '生产中' : '待生产'
+    db.productionOrder.push({
+      id: orderId, orderNo: `WO${day(-12 + i).replace(/-/g, '')}-${pad(orderId)}`,
+      planId: plan.id, materialId: plan.materialId, qty,
+      startTime: d(-12 + i, 8), endTime: d(-9 + i, 18),
+      workshopId: i % 2 === 0 ? 1 : 2, lineId: (i % 3) + 1,
+      status, completedQty: status === '已完成' ? qty : status === '生产中' ? Math.round(qty * 0.6) : 0,
+      remark: '', createTime: d(-12 + i),
+    })
+    orderId++
+  }
+  // 拆分工单示例
+  db.productionOrder.push({
+    id: orderId, orderNo: `WO${day(-4).replace(/-/g, '')}-${pad(orderId)}`,
+    planId: 11, materialId: 2, qty: 240,
+    startTime: d(-4, 8), endTime: d(-2, 18), workshopId: 2, lineId: 3,
+    status: '待生产', completedQty: 0, remark: '由生产计划拆分', createTime: d(-4),
+  })
+  orderId++
+
+  db.barcode = []
+  let bcId = 1
+  for (const order of db.productionOrder) {
+    const count = order.qty <= 250 ? 6 : 8
+    for (let s = 1; s <= count; s++) {
+      let status = '未使用'
+      if (order.status === '已完成') status = '已下线'
+      else if (order.status === '生产中' && s <= 4) status = '已上线'
+      db.barcode.push({
+        id: bcId++,
+        barcode: `WH${order.orderNo.slice(2)}-${pad(s, 4)}`,
+        orderId: order.id, orderNo: order.orderNo, materialId: order.materialId,
+        seq: s, copies: 1, status, printCount: status === '未使用' ? 0 : int(1, 3),
+        createTime: order.createTime,
+      })
+    }
+  }
+
+  db.scanRecord = []
+  let scanId = 1
+  const operators = ['张琪', '李英', '王刚', '陈静', '刘伟']
+  for (const bc of db.barcode.filter(b => b.status !== '未使用')) {
+    db.scanRecord.push({
+      id: scanId++, barcode: bc.barcode, orderId: bc.orderId, orderNo: bc.orderNo,
+      materialId: bc.materialId, opType: '上线', operator: pick(operators),
+      opTime: d(-6 + (bc.id % 6), 8 + (bc.id % 9)),
+      lineId: (bc.orderId % 3) + 1, stationId: (bc.orderId % 3) * 3 + 1,
+    })
+    if (bc.status === '已下线') {
+      db.scanRecord.push({
+        id: scanId++, barcode: bc.barcode, orderId: bc.orderId, orderNo: bc.orderNo,
+        materialId: bc.materialId, opType: '下线', operator: pick(operators),
+        opTime: d(-3 + (bc.id % 4), 14 + (bc.id % 5)),
+        lineId: (bc.orderId % 3) + 1, stationId: (bc.orderId % 3) * 3 + 3,
+      })
+    }
+  }
+
+  /* ---------------- 前工序 ---------------- */
+  db.prePlan = []
+  for (let i = 0; i < 8; i++) {
+    const source = i < 4 ? '外部接入' : '手工'
+    db.prePlan.push({
+      id: i + 1, planNo: `PPRE${day(-10 + i).replace(/-/g, '')}-${pad(i + 1)}`,
+      materialId: [3, 4, 5, 8, 9, 10, 7, 6][i], qty: int(300, 1200),
+      startTime: d(-10 + i, 8), endTime: d(-8 + i, 18),
+      source, syncStatus: source === '手工' ? '未同步' : i === 6 ? '同步失败' : '同步成功',
+      status: i < 4 ? '已排产' : '待排产', remark: '', createTime: d(-10 + i),
+    })
+  }
+
+  db.preOrder = []
+  let poId = 1
+  for (let i = 0; i < 7; i++) {
+    const plan = db.prePlan[i]
+    db.preOrder.push({
+      id: poId, orderNo: `PO${day(-9 + i).replace(/-/g, '')}-${pad(poId)}`,
+      planId: plan.id, materialId: plan.materialId, qty: plan.qty,
+      startTime: d(-9 + i, 8), endTime: d(-7 + i, 18),
+      workshopId: 3, lineId: i % 2 === 0 ? 4 : 5,
+      status: i < 2 ? '已完成' : i < 5 ? '生产中' : '待生产',
+      remark: '', createTime: d(-9 + i),
+    })
+    poId++
+  }
+
+  db.preBatch = []
+  let batchId = 1
+  for (const order of db.preOrder) {
+    const batches = order.qty > 800 ? 2 : 1
+    for (let b = 1; b <= batches; b++) {
+      const qty = Math.round(order.qty / batches / 10) * 10
+      const status = order.status === '已完成' ? '合格' : order.status === '生产中' ? (b === 1 ? '合格' : '待检验') : '待生产'
+      db.preBatch.push({
+        id: batchId++, batchNo: `B${day(-8 + order.id).replace(/-/g, '')}-${pad(batchId, 3)}`,
+        orderId: order.id, orderNo: order.orderNo, materialId: order.materialId,
+        qty, containerTypeId: int(1, 3), status,
+        inspectResult: status === '合格' ? 'PASS' : status === '不合格' ? 'FAIL' : '',
+        createTime: d(-8 + order.id),
+      })
+    }
+  }
+
+  /* ---------------- 质量 ---------------- */
+  db.inspectStandard = []
+  let stdId = 1
+  for (const m of db.material) {
+    const quantitative = m.type === '成品' || m.type === '关键件'
+    db.inspectStandard.push({
+      id: stdId++, materialId: m.id,
+      type: quantitative ? '定量' : '定性',
+      itemName: quantitative ? '关键尺寸/性能参数' : '外观与包装',
+      upper: quantitative ? int(100, 120) : null,
+      lower: quantitative ? int(80, 95) : null,
+      target: quantitative ? 100 : null,
+      passItem: quantitative ? '' : '无划伤、无变形、标识清晰',
+      defectLevel: quantitative ? '' : '轻微/严重/致命',
+      status: '1',
+    })
+  }
+  // 补充定性标准
+  db.inspectStandard.push({
+    id: stdId++, materialId: 8, type: '定性', itemName: '钣金外观',
+    upper: null, lower: null, target: null,
+    passItem: '无毛刺、无划痕、涂层均匀', defectLevel: '轻微/严重', status: '1',
+  })
+
+  db.samplingRule = [
+    { id: 1, code: 'SR01', name: '固定 5 件抽检', method: '固定数量', fixedQty: 5, ratio: null, batchMin: null, batchMax: null, acceptNum: 0, rejectNum: 1, status: '1' },
+    { id: 2, code: 'SR02', name: '按批量 5% 抽样', method: '按比例', fixedQty: null, ratio: 5, batchMin: null, batchMax: null, acceptNum: 1, rejectNum: 2, status: '1' },
+    { id: 3, code: 'SR03', name: '批量 1-100 抽样', method: '按批量区间', fixedQty: 8, ratio: null, batchMin: 1, batchMax: 100, acceptNum: 1, rejectNum: 2, status: '1' },
+    { id: 4, code: 'SR04', name: '批量 101-500 抽样', method: '按批量区间', fixedQty: 13, ratio: null, batchMin: 101, batchMax: 500, acceptNum: 2, rejectNum: 3, status: '1' },
+    { id: 5, code: 'SR05', name: '首检全检', method: '固定数量', fixedQty: 1, ratio: null, batchMin: null, batchMax: null, acceptNum: 0, rejectNum: 1, status: '1' },
+  ]
+
+  db.inspectOrder = []
+  db.inspectItem = []
+  let ioId = 1, iiId = 1
+  const inspectors = ['李英', '陈静', '赵敏']
+  for (let i = 0; i < 18; i++) {
+    const isPre = i >= 10
+    const ref = isPre ? db.preBatch[i - 10] : db.productionOrder[i % db.productionOrder.length]
+    const type = i % 5 === 0 ? '首检' : i % 5 === 4 ? '末检' : '抽检'
+    const sampleQty = int(5, 15)
+    const failQty = i % 6 === 3 ? int(1, 2) : 0
+    const result = failQty > 0 ? 'FAIL' : 'PASS'
+    const status = i < 14 ? '合格' : i < 16 ? '不合格' : '待检验'
+    const finalResult = status === '合格' ? 'PASS' : status === '不合格' ? 'FAIL' : ''
+    db.inspectOrder.push({
+      id: ioId, inspectNo: `IQ${day(-7 + Math.floor(i / 3)).replace(/-/g, '')}-${pad(ioId, 3)}`,
+      type, refType: isPre ? '前工序批次' : '生产工单',
+      refId: ref.id, refNo: ref.batchNo || ref.orderNo, materialId: ref.materialId,
+      samplingRuleId: (i % 5) + 1, sampleQty, passQty: sampleQty - failQty, failQty,
+      result: finalResult || result, inspector: pick(inspectors),
+      inspectTime: d(-7 + Math.floor(i / 3), 9 + (i % 8)),
+      status, remark: '',
+    })
+    for (let k = 0; k < 3; k++) {
+      db.inspectItem.push({
+        id: iiId++, orderId: ioId, itemName: ['外观', '尺寸', '功能'][k],
+        standard: k === 0 ? '无可疑缺陷' : k === 1 ? '±0.5mm' : '达标',
+        actual: k === 2 && failQty > 0 ? '不达标' : '符合',
+        result: k === 2 && failQty > 0 ? 'FAIL' : 'PASS',
+      })
+    }
+    ioId++
+  }
+
+  /* ---------------- 设备 ---------------- */
+  const equipNames: Array<[string, string]> = [
+    ['燃气检测台', 'GDT-2000'], ['自动装配线', 'ZP-X8'], ['激光打标机', 'LS-M30'],
+    ['气密性检测仪', 'QM-600'], ['数控折弯机', 'WC-100T'], ['铜管切割机', 'QG-50'],
+    ['注塑机', 'IZ-160'], ['喷涂线', 'PT-L2'], ['老化测试房', 'LH-20'],
+    ['空压机', 'KY-75'], ['输送线', 'SS-30'], ['视觉检测设备', 'VI-500'],
+  ]
+  db.equipment = equipNames.map((e, i) => ({
+    id: i + 1, code: `EQ${pad(i + 1)}`, name: e[0], model: e[1],
+    workshopId: i < 4 ? 1 : i < 8 ? 2 : 3, lineId: (i % 6) + 1,
+    location: `车间${i < 4 ? 1 : i < 8 ? 2 : 3}·设备位${pad(i + 1)}`,
+    status: i === 9 ? '维修中' : '正常', purchaseDate: day(-300 + i * 12),
+  }))
+
+  db.equipRule = []
+  let erId = 1
+  for (const eq of db.equipment) {
+    if (eq.id % 3 === 0) continue
+    db.equipRule.push({
+      id: erId++, equipmentId: eq.id, cycleType: eq.id % 2 === 0 ? '按次数' : '按天',
+      cycleValue: eq.id % 2 === 0 ? 500 : 30,
+      items: '清洁保养、润滑检查、紧固校准',
+      nextDate: day(int(3, 25)), status: '1',
+    })
+  }
+
+  db.equipMaintenance = []
+  let emId = 1
+  for (const rule of db.equipRule.slice(0, 8)) {
+    const status = emId % 4 === 0 ? '待保养' : emId % 4 === 1 ? '保养中' : '保养完成'
+    db.equipMaintenance.push({
+      id: emId, orderNo: `EM${day(-6 + emId).replace(/-/g, '')}-${pad(emId, 3)}`,
+      equipmentId: rule.equipmentId, ruleId: rule.id, items: rule.items,
+      result: status === '保养完成' ? '正常' : '', maintainer: pick(['王刚', '刘伟', '陈静']),
+      maintainTime: status === '保养完成' ? d(-6 + emId, 10) : '',
+      status, remark: '',
+    })
+    emId++
+  }
+
+  db.equipCheck = []
+  let ecId = 1
+  for (const eq of db.equipment) {
+    for (let k = 0; k < 2; k++) {
+      const abnormal = eq.status === '维修中' && k === 1
+      db.equipCheck.push({
+        id: ecId++, checkNo: `EC${day(-5 + ecId).replace(/-/g, '')}-${pad(ecId, 3)}`,
+        equipmentId: eq.id, items: '安全装置、运行状态、外观',
+        result: abnormal ? '异常' : '正常',
+        abnormalDesc: abnormal ? '压力表读数异常，已停机报修' : '',
+        checker: pick(['王刚', '刘伟', '李英']), checkTime: d(-5 + ecId, 8 + k),
+        status: abnormal ? '待处理' : '已完成',
+      })
+    }
+  }
+
+  /* ---------------- 模具 ---------------- */
+  const moldDefs: Array<[string, string, string]> = [
+    ['外壳冲压模', 'MJ-16L-A', '模具架 A-01'], ['外壳冲压模 B', 'MJ-16L-B', '模具架 A-02'],
+    ['控制面板注塑模', 'MJ-PCB-01', '模具架 B-01'], ['接管注塑模', 'MJ-PIPE-02', '模具架 B-02'],
+    ['燃烧器压铸模', 'MJ-BRN-01', '模具架 C-01'], ['热交换器成型模', 'MJ-HEX-01', '模具架 C-02'],
+    ['包装泡沫模', 'MJ-FOAM-01', '模具架 D-01'], ['标识铭牌模', 'MJ-LOGO-01', '模具架 D-02'],
+  ]
+  db.mold = moldDefs.map((m, i) => ({
+    id: i + 1, code: `MD${pad(i + 1)}`, name: m[0], model: m[1], location: m[2],
+    status: i === 6 ? '维修中' : '正常',
+    life: int(80000, 200000), usedCount: int(12000, 90000),
+    purchaseDate: day(-500 + i * 20),
+  }))
+
+  db.moldRule = []
+  let mrId = 1
+  for (const mold of db.mold) {
+    if (mold.id % 4 === 0) continue
+    db.moldRule.push({
+      id: mrId++, moldId: mold.id, cycleType: mold.id % 2 === 0 ? '按次数' : '按天',
+      cycleValue: mold.id % 2 === 0 ? 2000 : 60,
+      items: '型腔清洁、刃口检查、防锈处理', nextDate: day(int(5, 30)), status: '1',
+    })
+  }
+
+  db.moldMaintenance = []
+  let mmId = 1
+  for (const rule of db.moldRule) {
+    const status = mmId % 3 === 0 ? '待保养' : '保养完成'
+    db.moldMaintenance.push({
+      id: mmId, orderNo: `MM${day(-5 + mmId).replace(/-/g, '')}-${pad(mmId, 3)}`,
+      moldId: rule.moldId, ruleId: rule.id, items: rule.items,
+      result: status === '保养完成' ? '正常' : '', maintainer: pick(['刘伟', '陈静']),
+      maintainTime: status === '保养完成' ? d(-5 + mmId, 14) : '', status, remark: '',
+    })
+    mmId++
+  }
+
+  db.moldCheck = []
+  let mcId = 1
+  for (const mold of db.mold) {
+    const abnormal = mold.status === '维修中'
+    db.moldCheck.push({
+      id: mcId++, checkNo: `MC${day(-4 + mcId).replace(/-/g, '')}-${pad(mcId, 3)}`,
+      moldId: mold.id, items: '型腔状态、磨损情况、定位精度',
+      result: abnormal ? '异常' : '正常',
+      abnormalDesc: abnormal ? '型腔边缘磨损超标，安排维修' : '',
+      checker: pick(['陈静', '李英']), checkTime: d(-4 + mcId, 9),
+      status: abnormal ? '待处理' : '已完成',
+    })
+  }
+
+  /* ---------------- 扫码报表：关键件 ---------------- */
+  const keyMaterials = db.material.filter(m => m.type === '关键件')
+  db.keyPartScan = []
+  let kpId = 1
+  for (let i = 0; i < 26; i++) {
+    const asm = db.barcode.filter(b => b.status === '已上线')[i % Math.max(1, db.barcode.filter(b => b.status === '已上线').length)] || db.barcode[0]
+    const km = keyMaterials[i % keyMaterials.length]
+    db.keyPartScan.push({
+      id: kpId++, assemblyBarcode: asm.barcode, orderNo: asm.orderNo,
+      materialId: km.id, keyPartBarcode: `KP-${km.code}-${pad(1000 + i, 5)}`,
+      scanner: pick(operators), scanTime: d(-5 + Math.floor(i / 5), 9 + (i % 8)),
+      result: i % 9 === 7 ? '不匹配' : '匹配',
+    })
+  }
+
+  db.keyPartReplace = []
+  let krId = 1
+  for (let i = 0; i < 22; i++) {
+    const km = keyMaterials[i % keyMaterials.length]
+    const asm = db.barcode[(i * 3) % db.barcode.length]
+    db.keyPartReplace.push({
+      id: krId++, assemblyBarcode: asm.barcode, orderNo: asm.orderNo,
+      materialId: km.id,
+      oldBarcode: `KP-${km.code}-${pad(2000 + i, 5)}`,
+      newBarcode: `KP-${km.code}-${pad(3000 + i, 5)}`,
+      reason: pick(['扫码不匹配', '来料不良', '装配错位', '追溯更正']),
+      operator: pick(operators), opTime: d(-4 + Math.floor(i / 5), 10 + (i % 7)),
+    })
+  }
+
+  /* ---------------- 系统管理 ---------------- */
+  const M = (id: number, parentId: number, name: string, path: string, component: string, icon: string, order: number, type: 'M' | 'C' = 'C', permission = '') =>
+    ({ id, parentId, name, path, component, icon, permission, type, order, status: '1' as const })
+
+  db.sysMenu = [
+    M(1, 0, '首页总览', '/dashboard', 'dashboard/index', 'DataLine', 1),
+    M(10, 0, '基础数据', '/basic', 'Layout', 'Files', 2, 'M'),
+    M(11, 10, '工厂管理', '/basic/factory', 'basic/factory', 'OfficeBuilding', 1),
+    M(12, 10, '车间管理', '/basic/workshop', 'basic/workshop', 'HomeFilled', 2),
+    M(13, 10, '产线管理', '/basic/line', 'basic/line', 'Sort', 3),
+    M(14, 10, '工站管理', '/basic/station', 'basic/station', 'Location', 4),
+    M(15, 10, '物料管理', '/basic/material', 'basic/material', 'Box', 5),
+    M(16, 10, '容器类型', '/basic/container-type', 'basic/containerType', 'FolderOpened', 6),
+    M(17, 10, '容器台账', '/basic/container', 'basic/container', 'Collection', 7),
+    M(18, 10, '物料容器容量', '/basic/capacity', 'basic/capacity', 'SetUp', 8),
+    M(20, 0, '总装管理', '/assembly', 'Layout', 'Setting', 3, 'M'),
+    M(21, 20, '生产计划', '/assembly/plan', 'assembly/plan', 'Document', 1),
+    M(22, 20, '生产工单', '/assembly/order', 'assembly/order', 'Tickets', 2),
+    M(23, 20, '工单条码', '/assembly/barcode', 'assembly/barcode', 'Ticket', 3),
+    M(24, 20, '总装扫码', '/assembly/scan', 'assembly/scan', 'Crop', 4),
+    M(30, 0, '前工序管理', '/pre', 'Layout', 'Tools', 4, 'M'),
+    M(31, 30, '前工序计划', '/pre/plan', 'pre/plan', 'DocumentCopy', 1),
+    M(32, 30, '前工序工单', '/pre/order', 'pre/order', 'Tickets', 2),
+    M(33, 30, '前工序批次', '/pre/batch', 'pre/batch', 'Files', 3),
+    M(40, 0, '质量管理', '/quality', 'Layout', 'CircleCheck', 5, 'M'),
+    M(41, 40, '检验标准', '/quality/standard', 'quality/standard', 'DocumentChecked', 1),
+    M(42, 40, '抽样规则', '/quality/sampling', 'quality/sampling', 'Histogram', 2),
+    M(43, 40, '检验单据', '/quality/inspection', 'quality/inspection', 'EditPen', 3),
+    M(50, 0, '设备管理', '/equipment', 'Layout', 'Monitor', 6, 'M'),
+    M(51, 50, '设备台账', '/equipment/ledger', 'equipment/ledger', 'Monitor', 1),
+    M(52, 50, '保养规则', '/equipment/rule', 'equipment/rule', 'AlarmClock', 2),
+    M(53, 50, '设备保养单', '/equipment/maintenance', 'equipment/maintenance', 'Calendar', 3),
+    M(54, 50, '设备点检单', '/equipment/check', 'equipment/check', 'CircleCheck', 4),
+    M(60, 0, '模具管理', '/mold', 'Layout', 'Coin', 7, 'M'),
+    M(61, 60, '模具台账', '/mold/ledger', 'mold/ledger', 'Coin', 1),
+    M(62, 60, '保养规则', '/mold/rule', 'mold/rule', 'AlarmClock', 2),
+    M(63, 60, '模具保养单', '/mold/maintenance', 'mold/maintenance', 'Calendar', 3),
+    M(64, 60, '模具点检单', '/mold/check', 'mold/check', 'CircleCheck', 4),
+    M(70, 0, '报表管理', '/report', 'Layout', 'TrendCharts', 8, 'M'),
+    M(71, 70, '出入库扫码记录', '/report/scan', 'report/scan', 'DataAnalysis', 1),
+    M(72, 70, '关键件扫码记录', '/report/keypart', 'report/keypart', 'Connection', 2),
+    M(73, 70, '关键件更换记录', '/report/replace', 'report/replace', 'RefreshRight', 3),
+    M(80, 0, '系统管理', '/system', 'Layout', 'Setting', 9, 'M'),
+    M(81, 80, '菜单管理', '/system/menu', 'system/menu', 'Menu', 1),
+    M(82, 80, '角色管理', '/system/role', 'system/role', 'UserFilled', 2),
+    M(83, 80, '部门管理', '/system/dept', 'system/dept', 'OfficeBuilding', 3),
+    M(84, 80, '人员管理', '/system/user', 'system/user', 'User', 4),
+    M(85, 80, '字典管理', '/system/dict', 'system/dict', 'Reading', 5),
+    M(86, 80, '控制参数', '/system/param', 'system/param', 'Operation', 6),
+  ]
+
+  const leafIds = db.sysMenu.filter(m => m.type === 'C').map(m => m.id)
+  const parentIds = db.sysMenu.filter(m => m.type === 'M').map(m => m.id)
+  db.sysRole = [
+    { id: 1, name: '超级管理员', code: 'ADMIN', remark: '系统全部权限', menuIds: [...leafIds, ...parentIds], status: '1' },
+    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 30, 31, 32, 33, 70, 71, 72, 73], status: '1' },
+    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表', menuIds: [1, 10, 15, 40, 41, 42, 43, 70, 71, 72, 73], status: '1' },
+    { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 30, 33, 70, 71, 72, 73], status: '1' },
+  ]
+
+  db.sysDept = [
+    { id: 1, parentId: 0, name: '万和电气制造中心', code: 'ROOT', leader: '宋建合', status: '1' },
+    { id: 2, parentId: 1, name: '生产部', code: 'PROD', leader: '张琪', status: '1' },
+    { id: 3, parentId: 1, name: '质量管理部', code: 'QA', leader: '李英', status: '1' },
+    { id: 4, parentId: 1, name: '设备管理部', code: 'EQ', leader: '王刚', status: '1' },
+    { id: 5, parentId: 2, name: '总装一车间', code: 'W01', leader: '陈静', status: '1' },
+    { id: 6, parentId: 2, name: '前工序车间', code: 'W03', leader: '刘伟', status: '1' },
+  ]
+
+  const seq = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
+  const dp = (f: number[], w: number[], l: number[], s: number[]) => ({ factory: f, workshop: w, line: l, station: s })
+  db.sysUser = [
+    { id: 1, username: 'admin', password: '123456', realName: '系统管理员', deptId: 1, roleIds: [1], phone: '13800000001', status: '1', dataPermissions: dp([1, 2], seq(3), seq(6), seq(18)) },
+    { id: 2, username: 'zhangqi', password: '123456', realName: '张琪', deptId: 2, roleIds: [2], phone: '13800000002', status: '1', dataPermissions: dp([1], [1, 2], [1, 2, 3], seq(9)) },
+    { id: 3, username: 'liying', password: '123456', realName: '李英', deptId: 3, roleIds: [3], phone: '13800000003', status: '1', dataPermissions: dp([1], [1], [1, 2], seq(6)) },
+    { id: 4, username: 'wanggang', password: '123456', realName: '王刚', deptId: 4, roleIds: [4], phone: '13800000004', status: '1', dataPermissions: dp([1], [1], [1], [1, 2, 3]) },
+    { id: 5, username: 'chenjing', password: '123456', realName: '陈静', deptId: 5, roleIds: [4], phone: '13800000005', status: '1', dataPermissions: dp([1], [2], [3], [7, 8, 9]) },
+    { id: 6, username: 'liuwei', password: '123456', realName: '刘伟', deptId: 6, roleIds: [2], phone: '13800000006', status: '0', dataPermissions: dp([], [], [], []) },
+  ]
+
+  const dictDefs: Array<[string, string, Array<[string, string]>]> = [
+    ['material_type', '物料类型', [['成品', '成品'], ['关键件', '关键件'], ['普通件', '普通件'], ['原材料', '原材料']]],
+    ['order_status', '工单状态', [['待生产', '待生产'], ['生产中', '生产中'], ['已完成', '已完成'], ['已关闭', '已关闭']]],
+    ['scan_type', '扫码类型', [['上线', '上线'], ['下线', '下线']]],
+    ['check_result', '点检结果', [['正常', '正常'], ['异常', '异常']]],
+  ]
+  db.sysDict = []
+  db.sysDictItem = []
+  let diId = 1
+  dictDefs.forEach((dct, i) => {
+    db.sysDict.push({ id: i + 1, code: dct[0], name: dct[1], status: '1', remark: '' })
+    dct[2].forEach((item, k) => {
+      db.sysDictItem.push({ id: diId++, dictId: i + 1, label: item[0], value: item[1], sort: k + 1, status: '1' })
+    })
+  })
+
+  db.sysParam = [
+    { id: 1, key: 'BARCODE_PREFIX', name: '条码前缀', value: 'WH', remark: '工单条码生成前缀' },
+    { id: 2, key: 'OVERFLOW_CHECK', name: '容器超量校验', value: '1', remark: '1 开启 / 0 关闭；扫码装箱时校验容量' },
+    { id: 3, key: 'DEFAULT_PRINT_COPIES', name: '默认打印份数', value: '2', remark: '打印预览默认份数' },
+    { id: 4, key: 'DEFAULT_SAMPLING_RULE', name: '默认抽样规则', value: '1', remark: '检验单默认抽样规则 ID' },
+    { id: 5, key: 'SYSTEM_NAME', name: '系统名称', value: 'MES 制造执行系统', remark: '顶部显示名称' },
+  ]
+
+  db.syncLog = []
+  for (let i = 0; i < 14; i++) {
+    const fail = i === 10 || i === 6
+    db.syncLog.push({
+      id: i + 1, bizType: i % 2 === 0 ? '生产计划' : '前工序计划',
+      bizId: i + 1, bizNo: i % 2 === 0 ? db.productionPlan[i % 12]?.planNo : db.prePlan[i % 8]?.planNo,
+      source: i % 3 === 0 ? '手动同步' : i % 3 === 1 ? '定时任务' : '外部 REST',
+      result: fail ? 'FAIL' : 'SUCCESS',
+      message: fail ? '上游接口响应超时（模拟）' : `成功同步 ${int(1, 8)} 条计划记录`,
+      syncTime: d(-6 + Math.floor(i / 2), 9 + (i % 8)),
+    })
+  }
+
+  return db
+}
