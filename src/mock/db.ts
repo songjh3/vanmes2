@@ -124,6 +124,25 @@ function load(): DBShape {
         const scanMenu = menus.find(m => Number(m.id) === 71)
         if (scanMenu && scanMenu.name === '出入库扫码记录') scanMenu.name = '过站记录'
         parsed.sysMenu = menus
+
+        // 版本迁移：Excel 导入的 130 项物料同步进本地数据（按编码去重），并补齐容器容量配置
+        const seedMatCodes = new Set(seedLatest.material.filter(m => m.remark === 'Excel 导入').map(m => String(m.code)))
+        const localMats: Entity[] = Array.isArray(parsed.material) ? parsed.material : []
+        const localCodes = new Set(localMats.map(m => String(m.code)))
+        let matId = Math.max(0, ...localMats.map(m => Number(m.id) || 0))
+        const ctTypes: Entity[] = Array.isArray(parsed.containerType) ? parsed.containerType : []
+        const localCap: Entity[] = Array.isArray(parsed.capacity) ? parsed.capacity : []
+        seedLatest.material.filter(m => m.remark === 'Excel 导入' && !localCodes.has(String(m.code))).forEach(sm => {
+          matId++
+          localMats.push({ ...sm, id: matId })
+          const base = sm.type === '成品' ? 30 : sm.type === '关键件' ? 120 : 300
+          ctTypes.forEach((ct, ci) => {
+            const factor = ct.id === 1 ? 1 : ct.id === 2 ? 0.6 : 0.35
+            localCap.push({ id: Math.max(0, ...localCap.map(c => Number(c.id) || 0)) + 1, materialId: matId, containerTypeId: ct.id, capacity: Math.max(1, Math.round(base * factor)), status: '1', remark: '' })
+          })
+        })
+        parsed.material = localMats
+        if (localCap.length) parsed.capacity = localCap
         // 版本迁移：按角色原有分组补齐新菜单权限
         const roles: Entity[] = Array.isArray(parsed.sysRole) ? parsed.sysRole : []
         roles.forEach(r => {
