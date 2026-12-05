@@ -29,7 +29,7 @@
             v-for="(item, ii) in page" :key="`${pi}-${ii}`"
             class="label-item" :class="`label-item--tpl-${tpl}`"
           >
-            <div class="label-org">VANWARD · MES</div>
+            <div class="label-org">制造执行系统 · MES</div>
             <div class="label-material">{{ item.title || '物料标签' }}</div>
             <div class="label-code">{{ item.code || '' }}</div>
             <div class="label-barcode">

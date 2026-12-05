@@ -25,7 +25,7 @@
           <span v-for="i in 46" :key="i" :style="{ width: (i % 5 === 0 ? 3 : i % 3 === 0 ? 2 : 1) + 'px' }"></span>
         </div>
         <div class="brand-bottom-meta">
-          <span>VANWARD ELECTRIC · DIGITAL MANUFACTURING</span>
+          <span>制造执行系统 · 数字化制造平台</span>
           <span class="mono">7 BASES / MOCK DATA</span>
         </div>
       </div>
