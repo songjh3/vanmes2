@@ -53,6 +53,16 @@ async function measure() {
   })
 }
 
+async function measureWithRetry() {
+  let r = await measure()
+  // 首页驾驶舱含 3 张 ECharts，首屏渲染较慢；路由刚切换时可能仍读到旧页面 DOM
+  if (!r.skip && !r.btnTexts.some(t => t.includes('查询'))) {
+    await sleep(500)
+    r = await measure()
+  }
+  return r
+}
+
 function verdict(label, r, width) {
   if (r.skip) return null
   const sameLine = r.bottomSpread <= 2 && r.barHeight < 76
@@ -78,7 +88,7 @@ try {
   for (const route of ROUTES) {
     await page.goto(BASE + route, { waitUntil: 'networkidle0' })
     await sleep(220)
-    const r = await measure()
+    const r = await measureWithRetry()
     if (r.skip) { skipped++; continue }
     checked++
     verdict(route, r, 1440)
@@ -90,7 +100,7 @@ try {
   for (const route of ['/assembly/plan', '/assembly/order', '/quality/inspection', '/report/scan', '/report/keypart', '/equipment/maintenance', '/basic/factory']) {
     await page.goto(BASE + route, { waitUntil: 'networkidle0' })
     await sleep(260)
-    const r = await measure()
+    const r = await measureWithRetry()
     verdict(route, r, 1024)
   }
 

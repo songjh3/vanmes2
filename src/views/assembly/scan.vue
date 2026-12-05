@@ -49,6 +49,13 @@
               可在「系统管理 → 控制参数」调整。
             </div>
           </div>
+          <div v-if="stationKeyCount" class="notice-bar notice-bar--warn kp-notice">
+            <el-icon><Connection /></el-icon>
+            <div>
+              当前工站工序「<b>{{ stationProcess }}</b>」已配置 <b>{{ stationKeyCount }}</b> 项关键件；
+              上线扫码成功后将弹窗要求扫描关键件条码完成绑定（配置来源：基础数据 → 关键件维护）。
+            </div>
+          </div>
 
           <el-button type="primary" size="large" class="scan-submit" :loading="scanning" @click="submitScan">
             <el-icon><Crop /></el-icon> 确认{{ form.opType }}扫码
@@ -75,20 +82,48 @@
         </el-table>
       </div>
     </div>
+
+    <!-- 工序命中关键件配置：上线后弹窗要求逐项扫描关键件条码完成绑定 -->
+    <el-dialog v-model="keyDialog" title="关键件扫描绑定" width="600px" append-to-body :close-on-click-modal="false">
+      <div class="notice-bar">
+        <el-icon><Connection /></el-icon>
+        <div>
+          总装 SN <b class="mono">{{ lastScan?.barcode }}</b> 在工序「<b>{{ stationProcess }}</b>」需绑定以下关键件，
+          请依次扫描关键件条码完成绑定（数据写入「报表管理 → 关键件扫码记录」）。
+        </div>
+      </div>
+      <el-table :data="keyRows" border size="small" style="width: 100%">
+        <el-table-column type="index" label="#" width="46" align="center" />
+        <el-table-column label="关键件物料" min-width="170">
+          <template #default="{ row }"><span class="mono" style="font-size: 10.5px; color: var(--brand-700)">{{ materialCode(row.materialId) }}</span> {{ row.materialName }}</template>
+        </el-table-column>
+        <el-table-column prop="processType" label="工序" width="80" align="center" />
+        <el-table-column label="关键件条码" min-width="200">
+          <template #default="{ row }">
+            <el-input v-model="row.keyPartBarcode" size="small" placeholder="扫描或输入关键件条码" @keyup.enter="confirmKeyBinding" />
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="skipKeyBinding">暂不绑定</el-button>
+        <el-button type="primary" @click="confirmKeyBinding">确认绑定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Ticket, Crop, Upload, Download, InfoFilled } from '@element-plus/icons-vue'
-import { all, scanBarcode } from '@/api'
+import { Ticket, Crop, Upload, Download, InfoFilled, Connection } from '@element-plus/icons-vue'
+import { all, scanBarcode, createKeyPartScan } from '@/api'
 import { refLabel, param, table } from '@/mock/db'
 import type { Entity } from '@/types'
 
 const lines = ref<Entity[]>([])
 const stations = ref<Entity[]>([])
 const containerTypes = ref<Entity[]>([])
+const keyPartConfigs = ref<Entity[]>([])
 const records = ref<Entity[]>([])
 const scanning = ref(false)
 const overflowCheck = ref('1')
@@ -100,12 +135,21 @@ const form = reactive<any>({
   operator: '张琪', containerTypeId: '', qty: 1,
 })
 
+const keyDialog = ref(false)
+const keyRows = ref<any[]>([])
+const lastScan = ref<Entity | null>(null)
+
 const unusedBarcode = computed(() => table('barcode').find(b => b.status === '未使用'))
+const stationProcess = computed(() => stations.value.find(s => Number(s.id) === Number(form.stationId))?.processType || '')
+const stationKeyCount = computed(() => keyPartConfigs.value.filter(c => c.status === '1' && c.processType === stationProcess.value).length)
+
+function materialCode(id: any) { return table('material').find(m => Number(m.id) === Number(id))?.code || '—' }
 
 async function loadRecords() {
   const res = await all('scanRecord')
   records.value = [...res.data].sort((a, b) => String(b.opTime).localeCompare(String(a.opTime))).slice(0, 12)
 }
+
 async function submitScan() {
   if (!form.barcode.trim()) { ElMessage.warning('请扫描或输入条码'); return }
   scanning.value = true
@@ -116,15 +160,64 @@ async function submitScan() {
       containerTypeId: form.containerTypeId || undefined,
       qty: form.qty,
     })
-    lastResult.value = res.code === 200
-      ? { ok: true, title: `${form.opType}成功`, message: `${res.data.barcode} · ${res.message}` }
-      : { ok: false, title: '扫码失败', message: res.message }
-    if (res.code === 200) { form.barcode = ''; loadRecords() }
+    if (res.code !== 200) {
+      lastResult.value = { ok: false, title: '扫码失败', message: res.message }
+      return
+    }
+    const rec = res.data
+    lastResult.value = { ok: true, title: `${form.opType}成功`, message: `${rec.barcode} · ${res.message}` }
+    form.barcode = ''
+    loadRecords()
+
+    // 上线且工站工序 + 主物料命中关键件配置 → 弹出关键件绑定窗口
+    const configs = form.opType === '上线'
+      ? keyPartConfigs.value.filter(c => c.status === '1' && c.processType === stationProcess.value && Number(c.mainMaterialId) === Number(rec.materialId))
+      : []
+    if (configs.length) {
+      lastScan.value = rec
+      keyRows.value = configs.map(c => ({
+        configId: c.id, materialId: c.childMaterialId,
+        materialName: refLabel('material', c.childMaterialId),
+        processType: c.processType, keyPartBarcode: '',
+      }))
+      keyDialog.value = true
+    }
   } finally { scanning.value = false }
 }
+
+async function confirmKeyBinding() {
+  if (!lastScan.value) return
+  const empty = keyRows.value.find(r => !r.keyPartBarcode.trim())
+  if (empty) { ElMessage.warning(`请扫描「${empty.materialName}」的关键件条码`); return }
+  for (const r of keyRows.value) {
+    const res = await createKeyPartScan({
+      assemblyBarcode: lastScan.value.barcode,
+      orderNo: lastScan.value.orderNo,
+      materialId: r.materialId,
+      keyPartBarcode: r.keyPartBarcode.trim(),
+      scanner: form.operator,
+      result: '匹配',
+    })
+    if (res.code !== 200) { ElMessage.error(res.message); return }
+  }
+  const count = keyRows.value.length
+  keyDialog.value = false
+  lastResult.value = {
+    ok: true, title: '上线成功 · 关键件已绑定',
+    message: `${lastScan.value.barcode} · 完成 ${count} 个关键件条码绑定，已写入关键件扫码记录`,
+  }
+  ElMessage.success(`已绑定 ${count} 个关键件`)
+}
+
+function skipKeyBinding() {
+  keyDialog.value = false
+  ElMessage.warning('已跳过关键件绑定，该 SN 未写入关键件绑定记录')
+}
+
 onMounted(async () => {
-  const [l, s, c] = await Promise.all([all('line'), all('station'), all('containerType')])
-  lines.value = l.data.filter(x => x.status === '1'); stations.value = s.data; containerTypes.value = c.data
+  const [l, s, c, k] = await Promise.all([all('line'), all('station'), all('containerType'), all('keyPartConfig')])
+  lines.value = l.data.filter(x => x.status === '1'); stations.value = s.data
+  containerTypes.value = c.data; keyPartConfigs.value = k.data
   overflowCheck.value = param('OVERFLOW_CHECK', '1')
   if (unusedBarcode.value) sampleBarcode.value = unusedBarcode.value.barcode
   loadRecords()
@@ -147,6 +240,7 @@ onMounted(async () => {
 .scan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 16px; }
 .scan-grid :deep(.el-form-item__label) { font-size: 11px; font-weight: 550; color: var(--steel-600); }
 .scan-grid :deep(.el-form-item) { margin-bottom: 12px; }
+.kp-notice { margin-top: -6px; }
 .scan-submit { width: 100%; height: 42px; margin-top: 4px; }
 .result-box { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: var(--r-sm); margin-top: 14px; font-size: 12px; }
 .result-box.ok { background: var(--success-bg); color: var(--success); }

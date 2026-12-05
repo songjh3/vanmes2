@@ -47,6 +47,31 @@ function load(): DBShape {
           }
           parsed.sysDict = dicts
         }
+        // 版本迁移：补齐 BOM 主子表与关键件配置（PLM 下发演示数据）
+        const seedLatest = createSeedData()
+        if (!Array.isArray(parsed.bom)) parsed.bom = seedLatest.bom
+        if (!Array.isArray(parsed.bomItem)) parsed.bomItem = seedLatest.bomItem
+        if (!Array.isArray(parsed.keyPartConfig)) parsed.keyPartConfig = seedLatest.keyPartConfig
+        // 版本迁移：新增 BOM 管理 / 关键件维护 / 关键件换绑 菜单，首页改名「总经理驾驶舱」
+        const menus: Entity[] = Array.isArray(parsed.sysMenu) ? parsed.sysMenu : []
+        seedLatest.sysMenu.forEach(sm => {
+          const existing = menus.find(m => Number(m.id) === Number(sm.id))
+          if (!existing) menus.push({ ...sm })
+          else if (Number(sm.id) === 1) existing.name = sm.name
+        })
+        parsed.sysMenu = menus
+        // 版本迁移：按角色原有分组补齐新菜单权限
+        const roles: Entity[] = Array.isArray(parsed.sysRole) ? parsed.sysRole : []
+        roles.forEach(r => {
+          const ids: number[] = Array.isArray(r.menuIds) ? [...r.menuIds] : []
+          if (Number(r.id) === 1) r.menuIds = menus.map(m => Number(m.id))
+          else {
+            if (ids.includes(10)) [19, 25].forEach(id => { if (!ids.includes(id)) ids.push(id) })
+            if (ids.includes(20) && !ids.includes(26)) ids.push(26)
+            r.menuIds = ids
+          }
+        })
+        parsed.sysRole = roles
         return parsed
       }
     }

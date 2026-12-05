@@ -6,7 +6,7 @@ export interface TabItem { path: string; title: string }
 
 export const useAppStore = defineStore('app', () => {
   const sidebarCollapsed = ref(false)
-  const tabs = ref<TabItem[]>([{ path: '/dashboard', title: '首页总览' }])
+  const tabs = ref<TabItem[]>([{ path: '/dashboard', title: '总经理驾驶舱' }])
   const activeTab = ref('/dashboard')
   const systemName = ref('MES 制造执行系统')
 
@@ -49,7 +49,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   const closeAll = () => {
-    tabs.value = [{ path: '/dashboard', title: '首页总览' }]
+    tabs.value = [{ path: '/dashboard', title: '总经理驾驶舱' }]
     activeTab.value = '/dashboard'
   }
 

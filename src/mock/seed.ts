@@ -83,6 +83,70 @@ export function createSeedData(): DBShape {
     status: '1', createTime: d(-90 + i),
   }))
 
+  /* ---------------- BOM（PLM 下发，MES 只读同步） ---------------- */
+  db.bom = [
+    {
+      id: 1, code: 'BOM-8991003001042', parentMaterialId: 0,
+      parentCode: '8991003001042', parentName: '手控器组件总成', parentSpec: 'SK-16L / 手控器',
+      version: 'V1.2', source: 'PLM 下发', status: '生效',
+      effectiveDate: day(-34), syncTime: d(-1, 9),
+      remark: '演示 BOM：由 PLM 下发至 MES，本页面仅查询，不提供维护',
+    },
+    { id: 2, code: 'BOM-M001', parentMaterialId: 1, parentCode: 'M001', parentName: '燃气热水器整机', parentSpec: 'JSQ30-16L', version: 'V2.0', source: 'PLM 下发', status: '生效', effectiveDate: day(-60), syncTime: d(-2, 8), remark: '' },
+    { id: 3, code: 'BOM-M002', parentMaterialId: 2, parentCode: 'M002', parentName: '燃气壁挂炉整机', parentSpec: 'L1PB26-B', version: 'V1.1', source: 'PLM 下发', status: '生效', effectiveDate: day(-45), syncTime: d(-2, 8), remark: '' },
+  ]
+
+  type BomItemSeed = {
+    id: number; bomId: number; lineNo: string; parentNo: string
+    childCode: string; childName: string; spec: string
+    qty: string; parentFactor: string; roundType: string; unit: string
+    lossRate: string; issueMethod: string; materialId: number
+  }
+  const B = (id: number, bomId: number, lineNo: string, parentNo: string, childCode: string, childName: string,
+    spec: string, qty: string, parentFactor: string, roundType: string, unit: string,
+    lossRate: string, issueMethod: string, materialId = 0): BomItemSeed =>
+    ({ id, bomId, lineNo, parentNo, childCode, childName, spec, qty, parentFactor, roundType, unit, lossRate, issueMethod, materialId })
+
+  db.bomItem = [
+    // 演示 BOM：手控器组件总成（结构对齐参考截图）
+    B(1, 1, '10', '', '3991003004005', '控制盒上盖', 'ABS / 阻燃 V0', '1', '1', '—', '件', '0.00%', '按单发料'),
+    B(2, 1, '30', '', '3992004003020', '电子元件组件', 'PCBA 总成', '1', '1', '—', '套', '0.00%', '不支领'),
+    B(3, 1, '40', '', '399300400094', '控制盒底盖', 'ABS / 阻燃 V0', '1', '1', '—', '件', '0.00%', '按单发料'),
+    B(4, 1, '50', '', '2046021266', '三功效阀', 'DN15 / 黄铜', '3.00', '1,000.00', '向上取整', '升', '0.00%', '按单发料'),
+    B(5, 1, '60', '', '2046050300084', '助焊剂', '免清洗 / 1L', '1.60', '1,000.00', '—', '升', '0.00%', '按单发料'),
+    B(6, 1, '70', '', '2019110010084', '锡焊丝', 'Sn99.3Cu0.7 / Φ0.8', '2.7000', '1,000.0000', '—', '公斤', '0.00%', '按单发料'),
+    B(7, 1, '100', '', '2070210403', '十字槽盘头自攻螺钉(平圆)', 'M4×10 / 镀锌', '1', '1', '—', '颗', '0.00%', '按单发料'),
+    // 演示 BOM 的下级展开（左侧树支持多级展开）
+    B(8, 1, '11', '10', '3991003004006', '面贴膜', 'PET / 丝印', '1', '1', '—', '片', '0.00%', '按单发料'),
+    B(9, 1, '12', '10', '3991003004007', '上盖密封垫', '硅胶 / Φ40', '1', '1', '—', '件', '0.00%', '按单发料'),
+    B(10, 1, '31', '30', '3992004003021', '主控板 PCBA', 'CTRL-V3', '1', '1', '—', '块', '0.00%', '不支领', 6),
+    B(11, 1, '32', '30', '3992004003022', '显示板 PCBA', 'DISP-16L', '1', '1', '—', '块', '0.00%', '不支领'),
+    B(12, 1, '41', '40', '399300400095', '底盖密封垫', '硅胶 / Φ40', '1', '1', '—', '件', '0.00%', '按单发料'),
+    // 燃气热水器整机 BOM：下层含关键件，供「关键件维护」选取
+    B(13, 2, '10', '', 'M003', '燃烧器组件', 'BRN-16A', '1', '1', '—', '套', '0.00%', '按单发料', 3),
+    B(14, 2, '20', '', 'M004', '热交换器', 'HEX-CU16', '1', '1', '—', '件', '0.00%', '按单发料', 4),
+    B(15, 2, '30', '', 'M005', '风机电机', 'FAN-220V', '1', '1', '—', '台', '0.00%', '按单发料', 5),
+    B(16, 2, '40', '', 'M006', '控制器 PCBA', 'PCB-CTRL-V3', '1', '1', '—', '块', '0.00%', '按单发料', 6),
+    B(17, 2, '50', '', 'M007', '进出水管组件', 'PIPE-INOUT', '1', '1', '—', '套', '0.00%', '按单发料', 7),
+    B(18, 2, '60', '', 'M008', '外壳钣金件', 'SHELL-16L', '1', '1', '—', '件', '0.00%', '按单发料', 8),
+    B(19, 2, '70', '', 'M009', '无氧铜管', 'CU-DN15', '2.50', '1', '—', '米', '0.00%', '按单发料', 9),
+    // 燃气壁挂炉整机 BOM
+    B(20, 3, '10', '', 'M003', '燃烧器组件', 'BRN-16A', '1', '1', '—', '套', '0.00%', '按单发料', 3),
+    B(21, 3, '20', '', 'M004', '热交换器', 'HEX-CU16', '1', '1', '—', '件', '0.00%', '按单发料', 4),
+    B(22, 3, '30', '', 'M005', '风机电机', 'FAN-220V', '1', '1', '—', '台', '0.00%', '按单发料', 5),
+    B(23, 3, '40', '', 'M006', '控制器 PCBA', 'PCB-CTRL-V3', '1', '1', '—', '块', '0.00%', '按单发料', 6),
+    B(24, 3, '50', '', 'M007', '进出水管组件', 'PIPE-INOUT', '1', '1', '—', '套', '0.00%', '按单发料', 7),
+    B(25, 3, '60', '', 'M008', '外壳钣金件', 'SHELL-16L', '1', '1', '—', '件', '0.00%', '按单发料', 8),
+  ]
+
+  /* ---------------- 关键件维护：主物料 + BOM 下层物料 + 工序 ---------------- */
+  db.keyPartConfig = [
+    { id: 1, mainMaterialId: 1, childMaterialId: 3, processType: '装配', status: '1', createTime: d(-12, 9), remark: '燃烧器组件上线装配时绑定' },
+    { id: 2, mainMaterialId: 1, childMaterialId: 4, processType: '装配', status: '1', createTime: d(-12, 9), remark: '' },
+    { id: 3, mainMaterialId: 1, childMaterialId: 6, processType: '检测', status: '1', createTime: d(-10, 10), remark: '检测工位核对控制器条码' },
+    { id: 4, mainMaterialId: 2, childMaterialId: 5, processType: '装配', status: '1', createTime: d(-8, 14), remark: '' },
+  ]
+
   db.containerType = [
     { id: 1, code: 'CT01', name: '工装车', desc: '总装线边周转', status: '1' },
     { id: 2, code: 'CT02', name: '托盘', desc: '关键件防磕碰周转', status: '1' },
@@ -511,7 +575,7 @@ export function createSeedData(): DBShape {
     ({ id, parentId, name, path, component, icon, permission, type, order, status: '1' as const })
 
   db.sysMenu = [
-    M(1, 0, '首页总览', '/dashboard', 'dashboard/index', 'DataLine', 1),
+    M(1, 0, '总经理驾驶舱', '/dashboard', 'dashboard/index', 'DataLine', 1),
     M(10, 0, '基础数据', '/basic', 'Layout', 'Files', 2, 'M'),
     M(11, 10, '工厂管理', '/basic/factory', 'basic/factory', 'OfficeBuilding', 1),
     M(12, 10, '车间管理', '/basic/workshop', 'basic/workshop', 'HomeFilled', 2),
@@ -521,11 +585,14 @@ export function createSeedData(): DBShape {
     M(16, 10, '容器类型', '/basic/container-type', 'basic/containerType', 'FolderOpened', 6),
     M(17, 10, '容器台账', '/basic/container', 'basic/container', 'Collection', 7),
     M(18, 10, '物料容器容量', '/basic/capacity', 'basic/capacity', 'SetUp', 8),
+    M(19, 10, 'BOM管理', '/basic/bom', 'basic/bom', 'Connection', 9),
+    M(25, 10, '关键件维护', '/basic/keypart', 'basic/keyPart', 'Box', 10),
     M(20, 0, '总装管理', '/assembly', 'Layout', 'Setting', 3, 'M'),
     M(21, 20, '生产计划', '/assembly/plan', 'assembly/plan', 'Document', 1),
     M(22, 20, '生产工单', '/assembly/order', 'assembly/order', 'Tickets', 2),
     M(23, 20, '工单条码', '/assembly/barcode', 'assembly/barcode', 'Ticket', 3),
     M(24, 20, '总装扫码', '/assembly/scan', 'assembly/scan', 'Crop', 4),
+    M(26, 20, '关键件换绑', '/assembly/keypart-rebind', 'assembly/keyPartRebind', 'RefreshRight', 5),
     M(30, 0, '前工序管理', '/pre', 'Layout', 'Tools', 4, 'M'),
     M(31, 30, '前工序计划', '/pre/plan', 'pre/plan', 'DocumentCopy', 1),
     M(32, 30, '前工序工单', '/pre/order', 'pre/order', 'Tickets', 2),
@@ -561,9 +628,9 @@ export function createSeedData(): DBShape {
   const parentIds = db.sysMenu.filter(m => m.type === 'M').map(m => m.id)
   db.sysRole = [
     { id: 1, name: '超级管理员', code: 'ADMIN', remark: '系统全部权限', menuIds: [...leafIds, ...parentIds], status: '1' },
-    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 30, 31, 32, 33, 70, 71, 72, 73], status: '1' },
-    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表', menuIds: [1, 10, 15, 40, 41, 42, 43, 70, 71, 72, 73], status: '1' },
-    { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 30, 33, 70, 71, 72, 73], status: '1' },
+    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 20, 21, 22, 23, 24, 26, 30, 31, 32, 33, 70, 71, 72, 73], status: '1' },
+    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表', menuIds: [1, 10, 15, 19, 25, 40, 41, 42, 43, 70, 71, 72, 73], status: '1' },
+    { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 26, 30, 33, 70, 71, 72, 73], status: '1' },
   ]
 
   db.sysDept = [

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { login as apiLogin } from '@/api'
+import { findById, table } from '@/mock/db'
 import type { Entity } from '@/types'
 
 export interface CurrentUser {
@@ -34,7 +35,24 @@ export const useAuthStore = defineStore('auth', () => {
   function restore() {
     const raw = localStorage.getItem('mes-demo-user')
     if (raw && token.value) {
-      try { user.value = JSON.parse(raw) } catch { logout() }
+      try {
+        const u: CurrentUser = JSON.parse(raw)
+        // 菜单以数据层最新配置为准重算：新增菜单 / 改名对已登录的旧会话立即可见
+        const dbUser = findById('sysUser', u.id)
+        if (dbUser) {
+          const menuIds = new Set<number>()
+          ;((dbUser.roleIds || []) as number[]).forEach(rid => {
+            const role = findById('sysRole', rid)
+            ;((role?.menuIds || []) as number[]).forEach(id => menuIds.add(Number(id)))
+          })
+          const menus = table('sysMenu')
+            .filter(m => menuIds.has(Number(m.id)) && m.status === '1')
+            .sort((a, b) => Number(a.order) - Number(b.order))
+          if (menus.length) u.menus = menus
+        }
+        user.value = u
+        localStorage.setItem('mes-demo-user', JSON.stringify(u))
+      } catch { logout() }
     }
   }
 
