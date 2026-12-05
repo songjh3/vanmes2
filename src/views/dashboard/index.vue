@@ -1,6 +1,6 @@
 <template>
   <div class="page dashboard">
-    <!-- 总经理驾驶舱：默认全部工厂，支持下拉切换 -->
+    <!-- 工作台：默认全部工厂，支持下拉切换 -->
     <div class="filter-bar">
       <el-form @submit.prevent>
         <el-form-item label="工厂范围">

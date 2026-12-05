@@ -152,7 +152,7 @@ try {
   // ---------- 需求 3：布局 ----------
   for (const [path, name] of [
     ['/basic/factory', '工厂管理'], ['/assembly/plan', '生产计划'],
-    ['/quality/standard', '检验标准'], ['/dashboard', '总经理驾驶舱'], ['/system/dict', '字典管理'],
+    ['/quality/standard', '检验标准'], ['/dashboard', '工作台'], ['/system/dict', '字典管理'],
   ]) {
     await check(`布局 · ${name}：无标题备注、按钮与重置同一行`, async () => {
       await go(path)
@@ -209,7 +209,7 @@ try {
     const after = await page.$$eval('.tags-scroll .tag', els => els.map(e => e.innerText.trim()))
     const menuGone = await page.$$eval('.tag-menu', els => els.length)
     if (menuGone) throw new Error('菜单未关闭')
-    if (after.length !== 2 || !after.some(t => t.includes('总经理驾驶舱')) || !after.some(t => t.includes(target.replace(/\s/g, '')))) {
+    if (after.length !== 2 || !after.some(t => t.includes('工作台')) || !after.some(t => t.includes(target.replace(/\s/g, '')))) {
       throw new Error('关闭其他结果异常: ' + after.join(' / '))
     }
     return `${before.length} → ${after.length} 个标签（保留首页 + ${target}）`

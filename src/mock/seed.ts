@@ -212,7 +212,7 @@ export function createSeedData(): DBShape {
       id: orderId, orderNo: `WO${day(-12 + i).replace(/-/g, '')}-${pad(orderId)}`,
       planId: plan.id, materialId: plan.materialId, qty,
       startTime: d(-12 + i, 8), endTime: d(-9 + i, 18),
-      workshopId: i % 2 === 0 ? 1 : 2, lineId: (i % 3) + 1,
+      workshopId: i % 2 === 0 ? 1 : 2, lineId: (i % 3) + 1, factoryId: 1,
       status, completedQty: status === '已完成' ? qty : status === '生产中' ? Math.round(qty * 0.6) : 0,
       remark: '', createTime: d(-12 + i),
     })
@@ -222,7 +222,7 @@ export function createSeedData(): DBShape {
   db.productionOrder.push({
     id: orderId, orderNo: `WO${day(-4).replace(/-/g, '')}-${pad(orderId)}`,
     planId: 11, materialId: 2, qty: 240,
-    startTime: d(-4, 8), endTime: d(-2, 18), workshopId: 2, lineId: 3,
+    startTime: d(-4, 8), endTime: d(-2, 18), workshopId: 2, lineId: 3, factoryId: 1,
     status: '待生产', completedQty: 0, remark: '由生产计划拆分', createTime: d(-4),
   })
   orderId++
@@ -294,7 +294,7 @@ export function createSeedData(): DBShape {
       id: poId, orderNo: `PO${day(-9 + i).replace(/-/g, '')}-${pad(poId)}`,
       planId: plan.id, materialId: plan.materialId, qty: plan.qty,
       startTime: d(-9 + i, 8), endTime: d(-7 + i, 18),
-      workshopId: 3, lineId: i % 2 === 0 ? 4 : 5,
+      workshopId: 3, lineId: i % 2 === 0 ? 4 : 5, factoryId: 2,
       status: i < 2 ? '已完成' : i < 5 ? '生产中' : '待生产',
       remark: '', createTime: d(-9 + i),
     })
@@ -633,7 +633,7 @@ export function createSeedData(): DBShape {
     ({ id, parentId, name, path, component, icon, permission, type, order, status: '1' as const })
 
   db.sysMenu = [
-    M(1, 0, '总经理驾驶舱', '/dashboard', 'dashboard/index', 'DataLine', 1),
+    M(1, 0, '工作台', '/dashboard', 'dashboard/index', 'DataLine', 1),
     M(10, 0, '基础数据', '/basic', 'Layout', 'Files', 2, 'M'),
     M(11, 10, '工厂管理', '/basic/factory', 'basic/factory', 'OfficeBuilding', 1),
     M(12, 10, '车间管理', '/basic/workshop', 'basic/workshop', 'HomeFilled', 2),

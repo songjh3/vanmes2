@@ -79,17 +79,17 @@ try {
       if (!paths.includes(p)) throw new Error('菜单缺少 ' + p)
     }
     const home = menus.find(m => m.path === '/dashboard')
-    if (!home || home.name !== '总经理驾驶舱') throw new Error('首页未改名: ' + JSON.stringify(home))
+    if (!home || home.name !== '工作台') throw new Error('首页未改名: ' + JSON.stringify(home))
     return `${menus.length} 个菜单，含 3 个新增页面`
   })
 
   await check('侧边栏与标签显示新名称', async () => {
     const side = await page.$$eval('.el-menu-item, .el-sub-menu__title', els => els.map(e => e.textContent.trim()).join('|'))
-    for (const t of ['总经理驾驶舱', 'BOM管理', '关键件维护', '关键件换绑']) {
+    for (const t of ['工作台', 'BOM管理', '关键件维护', '关键件换绑']) {
       if (!side.includes(t)) throw new Error('侧栏缺少「' + t + '」')
     }
     const tags = await page.$$eval('.tags-scroll .tag', els => els.map(e => e.innerText.trim()))
-    if (!tags.some(t => t.includes('总经理驾驶舱'))) throw new Error('默认标签未改名: ' + tags.join('/'))
+    if (!tags.some(t => t.includes('工作台'))) throw new Error('默认标签未改名: ' + tags.join('/'))
     return tags.join(' / ')
   })
 
@@ -276,7 +276,7 @@ try {
     return `写入 ${after} 条，报表同步可见 ${newBarcode}`
   })
 
-  // ---------- 需求 4：总经理驾驶舱 + 工厂切换 ----------
+  // ---------- 需求 4：工作台 + 工厂切换 ----------
   await check('驾驶舱默认全部工厂，含 KPI 与 3 张图表', async () => {
     await go('/dashboard')
     const scope = await page.$eval('.filter-bar', e => e.innerText)

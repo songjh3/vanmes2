@@ -75,6 +75,21 @@ function load(): DBShape {
         }
         backfillFactory(parsed.productionPlan, 1)
         backfillFactory(parsed.prePlan, 2)
+        // 版本迁移：生产工单 / 前工序工单补齐「所属工厂」（按车间推导，缺省回退默认工厂）
+        const backfillOrderFactory = (rows: Entity[], defaultFactory: number) => {
+          if (!Array.isArray(rows)) return
+          const workshopFactory = new Map<number, number>()
+          const workshops: Entity[] = Array.isArray(parsed.workshop) ? parsed.workshop : []
+          workshops.forEach(w => workshopFactory.set(Number(w.id), Number(w.factoryId)))
+          rows.forEach(r => {
+            if (r.factoryId === undefined) {
+              const ws = Number(r.workshopId)
+              r.factoryId = workshopFactory.get(ws) ?? defaultFactory
+            }
+          })
+        }
+        backfillOrderFactory(parsed.productionOrder, 1)
+        backfillOrderFactory(parsed.preOrder, 2)
         // 版本迁移：工站补齐上线点 / 过站点 / 下线点属性
         const stations: Entity[] = Array.isArray(parsed.station) ? parsed.station : []
         if (stations.some(s => s.onlinePoint === undefined)) {
@@ -98,7 +113,7 @@ function load(): DBShape {
           sdItems.push({ id: Math.max(0, ...sdItems.map(i => Number(i.id) || 0)) + 1, dictId: Number(scanDict.id), label: '过站', value: '过站', sort: 2, status: '1' })
           parsed.sysDictItem = sdItems
         }
-        // 版本迁移：新增 BOM 管理 / 关键件维护 / 关键件换绑 菜单，首页改名「总经理驾驶舱」
+        // 版本迁移：新增 BOM 管理 / 关键件维护 / 关键件换绑 菜单，首页改名「工作台」
         const menus: Entity[] = Array.isArray(parsed.sysMenu) ? parsed.sysMenu : []
         seedLatest.sysMenu.forEach(sm => {
           const existing = menus.find(m => Number(m.id) === Number(sm.id))

@@ -208,7 +208,7 @@ export async function externalPush(payload: { planNo: string; materialId: number
 }
 
 /* ---------------- 工单与条码 ---------------- */
-export async function createOrderFromPlan(planId: number, payload: { qty: number; startTime: string; endTime: string; workshopId: number; lineId: number }, pre = false): Promise<ApiResult<Entity>> {
+export async function createOrderFromPlan(planId: number, payload: { qty: number; startTime: string; endTime: string; workshopId: number; lineId: number; factoryId?: number }, pre = false): Promise<ApiResult<Entity>> {
   await delay(180)
   const planResource = pre ? 'prePlan' : 'productionPlan'
   const orderResource = pre ? 'preOrder' : 'productionOrder'
