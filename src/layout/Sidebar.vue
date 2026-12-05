@@ -16,12 +16,6 @@
       </el-icon>
     </div>
 
-    <div class="factory-chip" v-show="!app.sidebarCollapsed">
-      <span class="chip-dot pulse-dot"></span>
-      <span>顺德总部工厂</span>
-      <span class="chip-tag">在线</span>
-    </div>
-
     <nav class="menu-scroll">
       <el-menu
         :default-active="route.path"
@@ -110,14 +104,7 @@ const menuTree = computed(() => {
 .is-collapsed .brand { padding: 0; gap: 3px; justify-content: center; }
 .is-collapsed .collapse-btn { margin-left: 0; padding: 5px; border-radius: var(--r-sm); }
 .is-collapsed .collapse-btn:hover { background: rgba(255,255,255,0.08); }
-.factory-chip {
-  margin: 12px 12px 6px; padding: 8px 10px; display: flex; align-items: center; gap: 7px;
-  background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.07);
-  border-radius: var(--r-sm); color: #c6d6de; font-size: 11px; white-space: nowrap;
-}
-.chip-dot { width: 6px; height: 6px; border-radius: 50%; background: #5ed4a0; flex: none; }
-.chip-tag { margin-left: auto; color: #5ed4a0; font-family: var(--font-mono); font-size: 10px; }
-.menu-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 0 16px; }
+.menu-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 0 16px; }
 .menu-scroll::-webkit-scrollbar { width: 0; }
 .sidebar :deep(.el-menu) { border-right: none; }
 .sidebar :deep(.el-menu-item), .sidebar :deep(.el-sub-menu__title) { height: 40px; line-height: 40px; font-size: 12.5px; margin: 2px 8px; border-radius: var(--r-sm); }
