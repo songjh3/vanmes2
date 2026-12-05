@@ -129,9 +129,9 @@ export const stationConfig: CrudConfig = {
 export const materialConfig: CrudConfig = {
   title: '物料管理', description: '维护成品、关键件、普通件与原材料主数据。', resource: 'material',
   columns: [
-    { prop: 'code', label: '物料编码', width: 110 },
-    { prop: 'name', label: '物料名称', minWidth: 170 },
-    { prop: 'spec', label: '规格型号', width: 140 },
+    { prop: 'code', label: '物料编码', width: 145 },
+	{ prop: 'spec', label: '规格型号', width: 300 },
+    { prop: 'name', label: '物料名称', minWidth: 300 },   
     { prop: 'unit', label: '单位', width: 70 },
     { prop: 'type', label: '物料类型', width: 100, type: 'options', options: materialTypeOptions },
     { prop: 'status', label: '状态', width: 90, type: 'status' },
