@@ -321,44 +321,7 @@ export async function changeOrderStatus(id: number, target: string, pre = false)
 }
 
 /* ---------------- 质量 ---------------- */
-export async function createInspection(payload: { type: string; refType: string; refId: number; materialId: number; samplingRuleId: number }): Promise<ApiResult<Entity>> {
-  await delay(170)
-  const rule = findById('samplingRule', payload.samplingRuleId)
-  if (!rule) return fail('抽样规则不存在', 404)
-  const refResource = payload.refType === '前工序批次' ? 'preBatch' : 'productionOrder'
-  const ref = findById(refResource, payload.refId)
-  if (!ref) return fail('关联单据不存在', 404)
-  const batchSize = Number(ref.qty || 1)
-  let sampleQty = Number(rule.fixedQty || 1)
-  if (rule.method === '按比例') sampleQty = Math.max(1, Math.ceil(batchSize * Number(rule.ratio || 5) / 100))
-  if (rule.method === '按批量区间') sampleQty = Number(rule.fixedQty || 1)
-  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
-  const inspectNo = `IQ${now.slice(0, 10).replace(/-/g, '')}-${String(nextId('inspectOrder')).padStart(3, '0')}`
-  return ok(insert('inspectOrder', {
-    ...payload, inspectNo, refNo: ref.orderNo || ref.batchNo, sampleQty,
-    passQty: 0, failQty: 0, result: '', inspector: '', inspectTime: '',
-    status: '待检验', remark: '', createTime: now,
-  }), '检验单已创建')
-}
-
-export async function judgeInspection(id: number, passQty: number, failQty: number, inspector: string): Promise<ApiResult<Entity>> {
-  await delay(160)
-  const order = findById('inspectOrder', id)
-  if (!order) return fail('检验单不存在', 404)
-  if (['合格', '不合格', '已关闭'].includes(order.status)) return fail('该检验单已判定', 409)
-  const rule = findById('samplingRule', order.samplingRuleId)
-  const rejectNum = Number(rule?.rejectNum ?? 1)
-  const result = failQty > rejectNum ? 'FAIL' : 'PASS'
-  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
-  const updated = update('inspectOrder', id, {
-    passQty, failQty, result, inspector, inspectTime: now,
-    status: result === 'PASS' ? '合格' : '不合格',
-  })!
-  if (order.refType === '前工序批次') {
-    update('preBatch', order.refId, { status: result === 'PASS' ? '合格' : '不合格', inspectResult: result })
-  }
-  return ok(updated, result === 'PASS' ? '判定合格' : '判定不合格')
-}
+/* 检验单据已改为「过程检验 IPQC」：任务、检验报告与不合格记录均通过通用 CRUD / updateById 持久化 */
 
 /* ---------------- 设备 / 模具保养单生成 ---------------- */
 export async function generateMaintenance(kind: 'equipment' | 'mold', ruleId: number): Promise<ApiResult<Entity>> {
@@ -387,7 +350,7 @@ export function getSnapshot() {
     productionOrder: table('productionOrder').length,
     barcode: table('barcode').length,
     preBatch: table('preBatch').length,
-    inspectOrder: table('inspectOrder').length,
+    ipqcTask: table('ipqcTask').length,
     scanRecord: table('scanRecord').length,
     syncLog: table('syncLog').length,
     db: getDB(),

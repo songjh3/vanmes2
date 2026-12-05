@@ -25,6 +25,11 @@ function load(): DBShape {
         if (standards.some(s => !Array.isArray(s.itemList))) {
           parsed.inspectStandard = createSeedData().inspectStandard
         }
+        // 版本迁移：移除旧的「检验单据」，改为过程检验 IPQC 任务数据
+        if (!Array.isArray(parsed.ipqcTask)) parsed.ipqcTask = createSeedData().ipqcTask
+        if (!Array.isArray(parsed.nqRecord)) parsed.nqRecord = []
+        delete parsed.inspectOrder
+        delete parsed.inspectItem
         return parsed
       }
     }

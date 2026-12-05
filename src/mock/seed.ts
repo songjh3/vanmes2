@@ -284,37 +284,88 @@ export function createSeedData(): DBShape {
     { id: 5, code: 'SR05', name: '首检全检', method: '固定数量', fixedQty: 1, ratio: null, batchMin: null, batchMax: null, acceptNum: 0, rejectNum: 1, status: '1' },
   ]
 
-  db.inspectOrder = []
-  db.inspectItem = []
-  let ioId = 1, iiId = 1
-  const inspectors = ['李英', '陈静', '赵敏']
-  for (let i = 0; i < 18; i++) {
-    const isPre = i >= 10
-    const ref = isPre ? db.preBatch[i - 10] : db.productionOrder[i % db.productionOrder.length]
-    const type = i % 5 === 0 ? '首检' : i % 5 === 4 ? '末检' : '抽检'
-    const sampleQty = int(5, 15)
-    const failQty = i % 6 === 3 ? int(1, 2) : 0
-    const result = failQty > 0 ? 'FAIL' : 'PASS'
-    const status = i < 14 ? '合格' : i < 16 ? '不合格' : '待检验'
-    const finalResult = status === '合格' ? 'PASS' : status === '不合格' ? 'FAIL' : ''
-    db.inspectOrder.push({
-      id: ioId, inspectNo: `IQ${day(-7 + Math.floor(i / 3)).replace(/-/g, '')}-${pad(ioId, 3)}`,
-      type, refType: isPre ? '前工序批次' : '生产工单',
-      refId: ref.id, refNo: ref.batchNo || ref.orderNo, materialId: ref.materialId,
-      samplingRuleId: (i % 5) + 1, sampleQty, passQty: sampleQty - failQty, failQty,
-      result: finalResult || result, inspector: pick(inspectors),
-      inspectTime: d(-7 + Math.floor(i / 3), 9 + (i % 8)),
-      status, remark: '',
-    })
-    for (let k = 0; k < 3; k++) {
-      db.inspectItem.push({
-        id: iiId++, orderId: ioId, itemName: ['外观', '尺寸', '功能'][k],
-        standard: k === 0 ? '无可疑缺陷' : k === 1 ? '±0.5mm' : '达标',
-        actual: k === 2 && failQty > 0 ? '不达标' : '符合',
-        result: k === 2 && failQty > 0 ? 'FAIL' : 'PASS',
-      })
+  /* ---------------- 过程检验 IPQC 单据（对齐 QMS 过程检验任务） ---------------- */
+  db.ipqcTask = []
+  db.nqRecord = []
+  const IPQC_INSPECTORS = ['张检验', '李检验', '王检验', '赵检验', '刘检验']
+  const IPQC_WORKSHOPS = ['总装一车间', '总装二车间', '前工序车间']
+  const IPQC_LINES = ['总装一线', '总装二线', '总装三线', '钣金前工序线', '铜管前工序线']
+  const DISPOSITIONS = ['rework', 'return', 'reject', 'concession', 'segregation', 'scrap']
+  const fmtStdRange = (it: any) => {
+    if (it.itemType !== 'quantitative') return it.criteria || '合格 / 不合格'
+    const mn = it.min ?? '?', mx = it.max ?? '?'
+    return `${mn} ~ ${mx}${it.unit ? ' ' + it.unit : ''}`
+  }
+  const DEFAULT_STD_ITEMS = [
+    { id: 'd1', name: '外观', itemType: 'qualitative', criteria: '表面无划痕、无污渍、无变形', unit: '', min: null, max: null },
+    { id: 'd2', name: '关键尺寸', itemType: 'quantitative', criteria: '', unit: 'mm', min: 19.8, max: 20.2 },
+    { id: 'd3', name: '密封性能', itemType: 'qualitative', criteria: '无渗漏、开启正常', unit: '', min: null, max: null },
+    { id: 'd4', name: '耐压强度', itemType: 'quantitative', criteria: '', unit: 'MPa', min: 1.2, max: 2.0 },
+  ]
+  /* 演示报告样本：submitted 全部项目已填，draft 仅填前 2 项并留一个未完成样本 */
+  const makeDemoSample = (t: any, fillCount: number, no: string) => {
+    const std = db.inspectStandard.find(s => s.materialId === t.materialId && s.status === '生效')
+    const items: any[] = std?.itemList?.length ? std.itemList : DEFAULT_STD_ITEMS
+    return {
+      id: `smp-${t.id}-${no}`, sampleNo: no,
+      standardId: std?.id || '', standardCode: std?.code || '',
+      sn: fillCount >= 999 ? `${t.taskNo}-${no}` : '',
+      itemResults: items.map((it: any, idx: number) => {
+        const r: any = {
+          itemId: it.id || it.name, itemName: it.name,
+          itemType: it.itemType || 'qualitative', standardValue: fmtStdRange(it),
+          min: it.min ?? null, max: it.max ?? null, unit: it.unit || '', criteria: it.criteria || '',
+          actualValue: '', result: '', defectDescription: '',
+        }
+        if (idx < fillCount) {
+          const res = (t.result === 'fail' && idx === items.length - 1) ? 'fail' : 'pass'
+          if (r.itemType === 'quantitative') {
+            const mn = Number(it.min ?? 0), mx = Number(it.max ?? 0)
+            r.actualValue = res === 'fail' ? mx + 1 : (mn + mx) / 2
+          } else r.actualValue = res
+          r.result = res
+        }
+        return r
+      }),
+      overallResult: t.result === 'fail' ? 'fail' : 'pass',
     }
-    ioId++
+  }
+  const makeDemoSamples = (t: any, count: number, fillCount: number) =>
+    Array.from({ length: count }, (_, k) => {
+      const s: any = makeDemoSample(t, fillCount, `S${k + 1}`)
+      if (fillCount < 999 && k === 0) s.sn = `${t.taskNo}-S1`
+      if (fillCount < 999 && k === count - 1) {
+        s.itemResults.forEach((r: any) => { r.actualValue = ''; r.result = '' })
+        s.overallResult = 'pass'
+      }
+      return s
+    })
+
+  for (let i = 1; i <= 30; i++) {
+    const m = db.material[i % db.material.length]
+    const status = pick(['pending', 'inspecting', 'completed', 'completed', 'completed'])
+    const result = status === 'completed' ? pick(['pass', 'pass', 'pass', 'fail']) : ''
+    const reportStatus = status === 'completed' ? 'submitted'
+      : (status === 'inspecting' && i % 2 === 0 ? 'draft' : 'none')
+    const t: any = {
+      id: i,
+      taskNo: `IPQC-${day(0).replace(/-/g, '')}-${pad(i)}`,
+      type: 'process',
+      materialId: m.id, materialCode: m.code, materialName: m.name,
+      batchNo: `B2026${pad(i, 2)}`, lotSize: int(100, 999), sampleSize: int(10, 59),
+      status, inspector: pick(IPQC_INSPECTORS), inspectDate: day(-int(0, 29)),
+      result,
+      disposition: status === 'completed' && result === 'fail' ? pick(DISPOSITIONS) : '',
+      remark: '', reportStatus,
+      planNo: `PL-2026${pad(int(1, 5), 2)}-${pad(i, 4)}`,
+      workOrderNo: `WO-2026${pad(int(1, 5), 2)}-${pad(i, 4)}`,
+      workshop: pick(IPQC_WORKSHOPS), productionLine: pick(IPQC_LINES),
+      processType: pick(['first', 'last', 'sampling']),
+      samples: [],
+    }
+    if (reportStatus === 'submitted') t.samples = makeDemoSamples(t, 3, 999)
+    else if (reportStatus === 'draft') t.samples = makeDemoSamples(t, 3, 2)
+    db.ipqcTask.push(t)
   }
 
   /* ---------------- 设备 ---------------- */
@@ -482,7 +533,7 @@ export function createSeedData(): DBShape {
     M(40, 0, '质量管理', '/quality', 'Layout', 'CircleCheck', 5, 'M'),
     M(41, 40, '检验标准', '/quality/standard', 'quality/standard', 'DocumentChecked', 1),
     M(42, 40, '抽样规则', '/quality/sampling', 'quality/sampling', 'Histogram', 2),
-    M(43, 40, '检验单据', '/quality/inspection', 'quality/inspection', 'EditPen', 3),
+    M(43, 40, '过程检验 IPQC', '/quality/inspection', 'quality/inspection', 'EditPen', 3),
     M(50, 0, '设备管理', '/equipment', 'Layout', 'Monitor', 6, 'M'),
     M(51, 50, '设备台账', '/equipment/ledger', 'equipment/ledger', 'Monitor', 1),
     M(52, 50, '保养规则', '/equipment/rule', 'equipment/rule', 'AlarmClock', 2),
