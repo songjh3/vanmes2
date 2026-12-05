@@ -52,6 +52,52 @@ function load(): DBShape {
         if (!Array.isArray(parsed.bom)) parsed.bom = seedLatest.bom
         if (!Array.isArray(parsed.bomItem)) parsed.bomItem = seedLatest.bomItem
         if (!Array.isArray(parsed.keyPartConfig)) parsed.keyPartConfig = seedLatest.keyPartConfig
+        // 版本迁移：补齐不良记录表（总装不良记录 / 前工序不良处理单）
+        if (!Array.isArray(parsed.assemblyNgRecord)) parsed.assemblyNgRecord = seedLatest.assemblyNgRecord
+        if (!Array.isArray(parsed.preNgRecord)) parsed.preNgRecord = seedLatest.preNgRecord
+        // 版本迁移：IPQC 检验单关联真实前工序批次号（批次页「检验单号」跳转依据）
+        const ipqcs: Entity[] = Array.isArray(parsed.ipqcTask) ? parsed.ipqcTask : []
+        if (ipqcs.length && ipqcs.some(t => t.refId === undefined)) {
+          const seedIpqcs = seedLatest.ipqcTask || []
+          ipqcs.forEach(t => {
+            const seedT = seedIpqcs.find(x => Number(x.id) === Number(t.id))
+            const seedBatch = seedLatest.preBatch?.find(b => b.batchNo === t.batchNo)
+            if (seedT) { t.refId = seedT.refId; t.batchNo = seedT.batchNo }
+            else if (seedBatch) t.refId = seedBatch.id
+            else t.refId = ''
+          })
+          parsed.ipqcTask = ipqcs
+        }
+        // 版本迁移：生产计划 / 前工序计划补齐「所属工厂」字段
+        const backfillFactory = (rows: Entity[], defaultFactory: number) => {
+          if (!Array.isArray(rows)) return
+          rows.forEach(r => { if (r.factoryId === undefined) r.factoryId = defaultFactory })
+        }
+        backfillFactory(parsed.productionPlan, 1)
+        backfillFactory(parsed.prePlan, 2)
+        // 版本迁移：工站补齐上线点 / 过站点 / 下线点属性
+        const stations: Entity[] = Array.isArray(parsed.station) ? parsed.station : []
+        if (stations.some(s => s.onlinePoint === undefined)) {
+          stations.forEach((s, i) => {
+            const seedSt = seedLatest.station.find(x => Number(x.id) === Number(s.id))
+            if (seedSt) {
+              if (s.onlinePoint === undefined) s.onlinePoint = seedSt.onlinePoint
+              if (s.passPoint === undefined) s.passPoint = seedSt.passPoint
+              if (s.offlinePoint === undefined) s.offlinePoint = seedSt.offlinePoint
+            } else if (s.onlinePoint === undefined) {
+              s.onlinePoint = ''; s.passPoint = ''; s.offlinePoint = ''
+            }
+          })
+          parsed.station = stations
+        }
+        // 版本迁移：扫码类型字典补齐「过站」
+        const sdicts: Entity[] = Array.isArray(parsed.sysDict) ? parsed.sysDict : []
+        const sdItems: Entity[] = Array.isArray(parsed.sysDictItem) ? parsed.sysDictItem : []
+        const scanDict = sdicts.find(d => d.code === 'scan_type')
+        if (scanDict && !sdItems.some(i => i.dictId === Number(scanDict.id) && i.value === '过站')) {
+          sdItems.push({ id: Math.max(0, ...sdItems.map(i => Number(i.id) || 0)) + 1, dictId: Number(scanDict.id), label: '过站', value: '过站', sort: 2, status: '1' })
+          parsed.sysDictItem = sdItems
+        }
         // 版本迁移：新增 BOM 管理 / 关键件维护 / 关键件换绑 菜单，首页改名「总经理驾驶舱」
         const menus: Entity[] = Array.isArray(parsed.sysMenu) ? parsed.sysMenu : []
         seedLatest.sysMenu.forEach(sm => {
@@ -59,6 +105,9 @@ function load(): DBShape {
           if (!existing) menus.push({ ...sm })
           else if (Number(sm.id) === 1) existing.name = sm.name
         })
+        // 版本迁移：报表菜单「出入库扫码记录」改名「过站记录」
+        const scanMenu = menus.find(m => Number(m.id) === 71)
+        if (scanMenu && scanMenu.name === '出入库扫码记录') scanMenu.name = '过站记录'
         parsed.sysMenu = menus
         // 版本迁移：按角色原有分组补齐新菜单权限
         const roles: Entity[] = Array.isArray(parsed.sysRole) ? parsed.sysRole : []
@@ -68,6 +117,8 @@ function load(): DBShape {
           else {
             if (ids.includes(10)) [19, 25].forEach(id => { if (!ids.includes(id)) ids.push(id) })
             if (ids.includes(20) && !ids.includes(26)) ids.push(26)
+            if (ids.includes(20)) [27, 28].forEach(id => { if (!ids.includes(id)) ids.push(id) })
+            if (ids.includes(30) && !ids.includes(34)) ids.push(34)
             r.menuIds = ids
           }
         })

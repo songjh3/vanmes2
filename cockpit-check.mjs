@@ -279,14 +279,12 @@ try {
   // ---------- 需求 4：总经理驾驶舱 + 工厂切换 ----------
   await check('驾驶舱默认全部工厂，含 KPI 与 3 张图表', async () => {
     await go('/dashboard')
-    const hero = await page.$eval('.cockpit-hero', e => e.innerText)
-    if (!hero.includes('总经理驾驶舱')) throw new Error('缺少驾驶舱标识')
+    const scope = await page.$eval('.filter-bar', e => e.innerText)
+    if (!scope.includes('全部工厂')) throw new Error('默认不是全部工厂: ' + scope.slice(0, 100))
     const metrics = await page.$$eval('.cockpit-metrics .metric', els => els.length)
     if (metrics !== 6) throw new Error('KPI 卡数量异常: ' + metrics)
     const canvas = await page.$$eval('canvas', els => els.length)
     if (canvas < 3) throw new Error('图表数量不足: ' + canvas)
-    const scope = await page.$eval('.filter-bar', e => e.innerText)
-    if (!scope.includes('全部工厂')) throw new Error('默认不是全部工厂: ' + scope.slice(0, 100))
     return `${metrics} 张 KPI / ${canvas} 张图表 / 默认全部工厂`
   })
 

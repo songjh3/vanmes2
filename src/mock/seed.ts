@@ -54,6 +54,8 @@ export function createSeedData(): DBShape {
   ]
 
   const stationTypes = ['上料', '装配', '检测', '包装', '入库']
+  // 工站点位池：上线点 / 过站点 / 下线点 三个属性，编辑时可下拉调整
+  const pointPool = ['P01 首点位', 'P02 备点位', 'P03 备用点位']
   db.station = []
   let sid = 1
   for (const line of db.line) {
@@ -62,6 +64,9 @@ export function createSeedData(): DBShape {
         id: sid++, lineId: line.id, code: `S${pad(sid - 1)}`,
         name: `${line.name}·${stationTypes[i - 1]}站`,
         processType: stationTypes[i - 1], status: line.status,
+        onlinePoint: pointPool[(sid - 1) % pointPool.length],
+        passPoint: pointPool[(sid - 2 + pointPool.length) % pointPool.length],
+        offlinePoint: pointPool[(sid - 3 + pointPool.length * 2) % pointPool.length],
       })
     }
   }
@@ -188,6 +193,7 @@ export function createSeedData(): DBShape {
     db.productionPlan.push({
       id: i + 1, planNo: `PP${day(-14 + i).replace(/-/g, '')}-${pad(i + 1)}`,
       materialId: planProd[i], qty: int(200, 900),
+      factoryId: 1,
       startTime: d(-14 + i, 8), endTime: d(-11 + i, 18),
       source, syncStatus: sync,
       status: i < 6 ? '已排产' : i < 10 ? '待排产' : '计划完成',
@@ -249,6 +255,13 @@ export function createSeedData(): DBShape {
       opTime: d(-6 + (bc.id % 6), 8 + (bc.id % 9)),
       lineId: (bc.orderId % 3) + 1, stationId: (bc.orderId % 3) * 3 + 1,
     })
+    // 过站记录：已上线 SN 依次经过中间工站
+    db.scanRecord.push({
+      id: scanId++, barcode: bc.barcode, orderId: bc.orderId, orderNo: bc.orderNo,
+      materialId: bc.materialId, opType: '过站', operator: pick(operators),
+      opTime: d(-5 + (bc.id % 6), 10 + (bc.id % 7)),
+      lineId: (bc.orderId % 3) + 1, stationId: (bc.orderId % 3) * 3 + 2,
+    })
     if (bc.status === '已下线') {
       db.scanRecord.push({
         id: scanId++, barcode: bc.barcode, orderId: bc.orderId, orderNo: bc.orderNo,
@@ -266,6 +279,7 @@ export function createSeedData(): DBShape {
     db.prePlan.push({
       id: i + 1, planNo: `PPRE${day(-10 + i).replace(/-/g, '')}-${pad(i + 1)}`,
       materialId: [3, 4, 5, 8, 9, 10, 7, 6][i], qty: int(300, 1200),
+      factoryId: 2,
       startTime: d(-10 + i, 8), endTime: d(-8 + i, 18),
       source, syncStatus: source === '手工' ? '未同步' : i === 6 ? '同步失败' : '同步成功',
       status: i < 4 ? '已排产' : '待排产', remark: '', createTime: d(-10 + i),
@@ -302,6 +316,48 @@ export function createSeedData(): DBShape {
         createTime: d(-8 + order.id),
       })
     }
+  }
+
+  /* ---------------- 总装不良记录 / 不良维修 ---------------- */
+  db.assemblyNgRecord = []
+  const NG_TYPES = ['外观缺陷', '尺寸超差', '功能不良', '装配错位', '标识错误']
+  const onlineBarcodes = db.barcode.filter(b => b.status === '已上线' || b.status === '已下线')
+  let anrId = 1
+  for (let i = 0; i < 12; i++) {
+    const bc = onlineBarcodes[i % onlineBarcodes.length]
+    const closed = i % 4 === 0
+    db.assemblyNgRecord.push({
+      id: anrId++, no: `NGA${day(-6 + i).replace(/-/g, '')}-${pad(anrId, 3)}`,
+      sn: bc.barcode, orderId: bc.orderId, orderNo: bc.orderNo, materialId: bc.materialId,
+      defectType: NG_TYPES[i % NG_TYPES.length], qty: 1,
+      status: closed ? (i % 8 === 0 ? '已报废' : '维修通过') : '待维修',
+      creator: pick(operators), createTime: d(-6 + i, 9 + (i % 6)),
+      handler: closed ? pick(operators) : '', handleTime: closed ? d(-5 + i, 14 + (i % 4)) : '',
+      remark: closed ? '不良维修完成' : '',
+    })
+  }
+
+  /* ---------------- 前工序不良处理单 ---------------- */
+  db.preNgRecord = []
+  const usableBatches = db.preBatch.filter(b => b.status === '合格' || b.status === '待检验')
+  let pnrId = 1
+  for (let i = 0; i < 8; i++) {
+    const batch = usableBatches[i % usableBatches.length]
+    const qty = batch.qty
+    const done = i % 4 === 0
+    const partial = !done && i % 4 === 2
+    const reworkQty = done ? qty : partial ? Math.round(qty / 2) : 0
+    const scrapQty = done && i % 8 === 4 ? qty : partial ? 0 : 0
+    db.preNgRecord.push({
+      id: pnrId++, no: `NGP${day(-5 + i).replace(/-/g, '')}-${pad(pnrId, 3)}`,
+      batchId: batch.id, batchNo: batch.batchNo, orderId: batch.orderId, orderNo: batch.orderNo,
+      materialId: batch.materialId, qty, reworkQty, scrapQty,
+      status: done ? '已处理' : partial ? '部分处理' : '待处理',
+      creator: pick(operators), createTime: d(-5 + i, 10 + (i % 5)),
+      handler: done || partial ? pick(operators) : '',
+      handleTime: done || partial ? d(-4 + i, 15 + (i % 4)) : '',
+      remark: '',
+    })
   }
 
   /* ---------------- 质量：检验标准（主子表：一个标准含多个检验项目） ---------------- */
@@ -411,12 +467,14 @@ export function createSeedData(): DBShape {
     const result = status === 'completed' ? pick(['pass', 'pass', 'pass', 'fail']) : ''
     const reportStatus = status === 'completed' ? 'submitted'
       : (status === 'inspecting' && i % 2 === 0 ? 'draft' : 'none')
+    // 检验单关联真实的前工序批次号（批次页「检验单号」跳转依据）
+    const seedBatch = db.preBatch[(i - 1) % db.preBatch.length]
     const t: any = {
       id: i,
       taskNo: `IPQC-${day(0).replace(/-/g, '')}-${pad(i)}`,
       type: 'process',
       materialId: m.id, materialCode: m.code, materialName: m.name,
-      batchNo: `B2026${pad(i, 2)}`, lotSize: int(100, 999), sampleSize: int(10, 59),
+      batchNo: seedBatch.batchNo, refId: seedBatch.id, lotSize: int(100, 999), sampleSize: int(10, 59),
       status, inspector: pick(IPQC_INSPECTORS), inspectDate: day(-int(0, 29)),
       result,
       disposition: status === 'completed' && result === 'fail' ? pick(DISPOSITIONS) : '',
@@ -593,10 +651,13 @@ export function createSeedData(): DBShape {
     M(23, 20, '工单条码', '/assembly/barcode', 'assembly/barcode', 'Ticket', 3),
     M(24, 20, '总装扫码', '/assembly/scan', 'assembly/scan', 'Crop', 4),
     M(26, 20, '关键件换绑', '/assembly/keypart-rebind', 'assembly/keyPartRebind', 'RefreshRight', 5),
+    M(27, 20, '不良记录', '/assembly/ng-record', 'assembly/ngRecord', 'Warning', 6),
+    M(28, 20, '不良维修', '/assembly/ng-repair', 'assembly/ngRepair', 'Tools', 7),
     M(30, 0, '前工序管理', '/pre', 'Layout', 'Tools', 4, 'M'),
     M(31, 30, '前工序计划', '/pre/plan', 'pre/plan', 'DocumentCopy', 1),
     M(32, 30, '前工序工单', '/pre/order', 'pre/order', 'Tickets', 2),
     M(33, 30, '前工序批次', '/pre/batch', 'pre/batch', 'Files', 3),
+    M(34, 30, '不良记录', '/pre/ng-record', 'pre/ngRecord', 'Warning', 4),
     M(40, 0, '质量管理', '/quality', 'Layout', 'CircleCheck', 5, 'M'),
     M(41, 40, '检验标准', '/quality/standard', 'quality/standard', 'DocumentChecked', 1),
     M(42, 40, '抽样规则', '/quality/sampling', 'quality/sampling', 'Histogram', 2),
@@ -612,7 +673,7 @@ export function createSeedData(): DBShape {
     M(63, 60, '模具保养单', '/mold/maintenance', 'mold/maintenance', 'Calendar', 3),
     M(64, 60, '模具点检单', '/mold/check', 'mold/check', 'CircleCheck', 4),
     M(70, 0, '报表管理', '/report', 'Layout', 'TrendCharts', 8, 'M'),
-    M(71, 70, '出入库扫码记录', '/report/scan', 'report/scan', 'DataAnalysis', 1),
+    M(71, 70, '过站记录', '/report/scan', 'report/scan', 'DataAnalysis', 1),
     M(72, 70, '关键件扫码记录', '/report/keypart', 'report/keypart', 'Connection', 2),
     M(73, 70, '关键件更换记录', '/report/replace', 'report/replace', 'RefreshRight', 3),
     M(80, 0, '系统管理', '/system', 'Layout', 'Setting', 9, 'M'),
@@ -628,9 +689,9 @@ export function createSeedData(): DBShape {
   const parentIds = db.sysMenu.filter(m => m.type === 'M').map(m => m.id)
   db.sysRole = [
     { id: 1, name: '超级管理员', code: 'ADMIN', remark: '系统全部权限', menuIds: [...leafIds, ...parentIds], status: '1' },
-    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 20, 21, 22, 23, 24, 26, 30, 31, 32, 33, 70, 71, 72, 73], status: '1' },
-    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表', menuIds: [1, 10, 15, 19, 25, 40, 41, 42, 43, 70, 71, 72, 73], status: '1' },
-    { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 26, 30, 33, 70, 71, 72, 73], status: '1' },
+    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 70, 71, 72, 73], status: '1' },
+    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表', menuIds: [1, 10, 15, 19, 25, 27, 28, 34, 40, 41, 42, 43, 70, 71, 72, 73], status: '1' },
+    { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 26, 27, 28, 30, 33, 34, 70, 71, 72, 73], status: '1' },
   ]
 
   db.sysDept = [
@@ -656,7 +717,7 @@ export function createSeedData(): DBShape {
   const dictDefs: Array<[string, string, Array<[string, string]>]> = [
     ['material_type', '物料类型', [['成品', '成品'], ['关键件', '关键件'], ['普通件', '普通件'], ['原材料', '原材料']]],
     ['order_status', '工单状态', [['待生产', '待生产'], ['生产中', '生产中'], ['已完成', '已完成'], ['已关闭', '已关闭']]],
-    ['scan_type', '扫码类型', [['上线', '上线'], ['下线', '下线']]],
+    ['scan_type', '扫码类型', [['上线', '上线'], ['过站', '过站'], ['下线', '下线']]],
     ['check_result', '点检结果', [['正常', '正常'], ['异常', '异常']]],
     ['process_type', '工序', [
       ['上料', '上料'], ['钣金', '钣金'], ['焊接', '焊接'], ['注塑', '注塑'],

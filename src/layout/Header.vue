@@ -13,7 +13,7 @@
         <span class="clock-date">{{ today }}</span>
         <span class="clock-time mono">{{ time }}</span>
       </div>
-      <el-tooltip content="重置演示数据（恢复初始状态）" placement="bottom">
+      <el-tooltip content="重置演示数据" placement="bottom">
         <el-button link class="icon-btn" @click="resetData">
           <el-icon :size="17"><RefreshRight /></el-icon>
         </el-button>

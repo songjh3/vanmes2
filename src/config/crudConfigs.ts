@@ -18,6 +18,12 @@ export const orderStatusOptions: Option[] = [
   { label: '待生产', value: '待生产', type: 'warning' }, { label: '生产中', value: '生产中', type: 'info' },
   { label: '已完成', value: '已完成', type: 'success' }, { label: '已关闭', value: '已关闭', type: 'neutral' },
 ]
+/* 工站点位池：上线点 / 过站点 / 下线点 三个属性的下拉选项 */
+export const pointOptions: Option[] = [
+  { label: 'P01 首点位', value: 'P01 首点位' },
+  { label: 'P02 备点位', value: 'P02 备点位' },
+  { label: 'P03 备用点位', value: 'P03 备用点位' },
+]
 
 /* ============ 基础数据 ============ */
 export const factoryConfig: CrudConfig = {
@@ -92,6 +98,9 @@ export const stationConfig: CrudConfig = {
         { resource: 'line', parentKey: 'workshopId' },
       ] } },
     { prop: 'processType', label: '工序', width: 100, type: 'options', dictCode: 'process_type' },
+    { prop: 'onlinePoint', label: '上线点', width: 120, type: 'options', options: pointOptions },
+    { prop: 'passPoint', label: '过站点', width: 120, type: 'options', options: pointOptions },
+    { prop: 'offlinePoint', label: '下线点', width: 120, type: 'options', options: pointOptions },
     { prop: 'status', label: '状态', width: 90, type: 'status' },
   ],
   search: [
@@ -110,6 +119,9 @@ export const stationConfig: CrudConfig = {
     { prop: 'name', label: '工站名称', required: true, span: 12 },
     { prop: 'processType', label: '工序', type: 'select', dictCode: 'process_type', required: true, span: 12,
       hint: '选项来源：系统管理 → 字典管理 → 工序（可在字典中维护）' },
+    { prop: 'onlinePoint', label: '上线点', type: 'select', options: pointOptions, span: 12 },
+    { prop: 'passPoint', label: '过站点', type: 'select', options: pointOptions, span: 12 },
+    { prop: 'offlinePoint', label: '下线点', type: 'select', options: pointOptions, span: 12 },
     { prop: 'status', label: '状态', type: 'select', options: statusOptions, defaultValue: '1', span: 12 },
   ],
 }

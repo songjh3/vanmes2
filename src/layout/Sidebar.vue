@@ -8,7 +8,7 @@
       </div>
       <div class="brand-text" v-show="!app.sidebarCollapsed">
         <strong>MES <span>EXEC</span></strong>
-        <small>制造执行系统 · 演示版</small>
+        <small>制造执行系统</small>
       </div>
       <el-icon class="collapse-btn" @click="app.sidebarCollapsed = !app.sidebarCollapsed">
         <Fold v-if="!app.sidebarCollapsed" />

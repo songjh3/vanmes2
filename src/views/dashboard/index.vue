@@ -15,20 +15,6 @@
         </el-form-item>
       </el-form>
     </div>
-
-    <div class="cockpit-hero">
-      <div class="hero-left">
-        <div class="hero-title">总经理驾驶舱</div>
-        <div class="hero-sub">集团制造运营总览 · 数据截止 {{ nowLabel }} · 指标来自 MES 业务记录，随工厂范围实时重算</div>
-      </div>
-      <div class="hero-badges">
-        <div><b>{{ factories.length }}</b><span>生产基地</span></div>
-        <div><b>{{ orgCount.workshop }}</b><span>车间</span></div>
-        <div><b>{{ orgCount.line }}</b><span>产线</span></div>
-        <div><b>{{ orgCount.station }}</b><span>工站</span></div>
-      </div>
-    </div>
-
     <div class="metric-strip cockpit-metrics">
       <div class="metric">
         <div class="metric-label">生产工单 <el-icon><Tickets /></el-icon></div>
@@ -65,10 +51,11 @@
     <div class="chart-row">
       <div class="chart-card">
         <div class="chart-head">
-          <div><strong>近 7 日扫码作业趋势</strong><small>{{ scopeLabel }} · 上线 / 下线笔数</small></div>
+          <div><strong>近 7 日扫码作业趋势</strong><small>{{ scopeLabel }} · 上线 / 过站 / 下线笔数</small></div>
           <el-radio-group v-model="trendType" size="small">
             <el-radio-button value="all">全部</el-radio-button>
             <el-radio-button value="上线">上线</el-radio-button>
+            <el-radio-button value="过站">过站</el-radio-button>
             <el-radio-button value="下线">下线</el-radio-button>
           </el-radio-group>
         </div>
@@ -269,9 +256,9 @@ function renderTrend(db: any, scans: any[]) {
     String(r.opTime).slice(5, 10) === day && (type === 'all' || r.opType === type)).length
   const mk = (type: string) => ({ type, days, values: days.map(d => count(d, type)) })
   const series = trendType.value === 'all'
-    ? [mk('上线'), mk('下线')]
+    ? [mk('上线'), mk('过站'), mk('下线')]
     : [mk(trendType.value)]
-  const palette: Record<string, string> = { 上线: '#127673', 下线: '#d2733a' }
+  const palette: Record<string, string> = { 上线: '#127673', 过站: '#2d6f97', 下线: '#d2733a' }
   trendChart.setOption({
     grid: { left: 38, right: 14, top: 28, bottom: 26 },
     tooltip: { trigger: 'axis', backgroundColor: '#162431', borderWidth: 0, textStyle: { color: '#fff', fontSize: 11 } },

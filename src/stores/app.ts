@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import type { Entity } from '@/types'
+import { ref } from 'vue'
 
 export interface TabItem { path: string; title: string }
 
@@ -53,11 +52,5 @@ export const useAppStore = defineStore('app', () => {
     activeTab.value = '/dashboard'
   }
 
-  const menuMap = computed(() => {
-    const map = new Map<string, Entity>()
-    const walk = (items: Entity[]) => items.forEach(m => { map.set(m.path, m); if (m.children) walk(m.children) })
-    return map
-  })
-
-  return { sidebarCollapsed, tabs, activeTab, systemName, addTab, closeTab, closeOthers, closeLeft, closeRight, closeAll, menuMap }
+  return { sidebarCollapsed, tabs, activeTab, systemName, addTab, closeTab, closeOthers, closeLeft, closeRight, closeAll }
 })

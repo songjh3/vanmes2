@@ -205,11 +205,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Download, Close, InfoFilled, Document, CircleCheck } from '@element-plus/icons-vue'
 import { all, updateById, create } from '@/api'
 import { exportCSV } from '@/utils'
 import type { Entity } from '@/types'
+
+const route = useRoute()
 
 const STATUS_DICT = [
   { value: 'pending', label: '待检验', type: 'info' },
@@ -563,7 +566,20 @@ async function submitReport() {
   detailVisible.value = false
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // 从「前工序批次 → 检验单号」跳转过来：按批次定位关联检验单并自动过滤
+  const refId = route.query.refId
+  if (refId !== undefined && refId !== null && refId !== '') {
+    const task = tasks.value.find(t => String(t.refId) === String(refId))
+    if (task) {
+      query.keyword = task.taskNo
+      ElMessage.info(`已定位批次「${task.batchNo}」的过程检验单：${task.taskNo}`)
+    } else {
+      ElMessage.warning('该批次暂无关联的过程检验单')
+    }
+  }
+})
 </script>
 
 <style scoped>

@@ -16,6 +16,11 @@
             <el-option v-for="m in materials" :key="m.id" :label="`${m.code} ${m.name}`" :value="m.id" />
           </el-select>
         </el-form-item>
+        <el-form-item label="所属工厂">
+          <el-select v-model="query.factoryId" clearable style="width: 160px">
+            <el-option v-for="f in factories" :key="f.id" :label="f.name" :value="f.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="来源">
           <el-select v-model="query.source" clearable style="width: 125px">
             <el-option v-for="s in ['手工', 'ERP', '外部接入']" :key="s" :label="s" :value="s" />
@@ -51,6 +56,9 @@
         <el-table-column label="物料" min-width="180">
           <template #default="{ row }">{{ materialText(row.materialId) }}</template>
         </el-table-column>
+        <el-table-column label="所属工厂" width="150">
+          <template #default="{ row }">{{ factoryText(row.factoryId) }}</template>
+        </el-table-column>
         <el-table-column prop="qty" label="计划数量" width="105" align="right"><template #default="{ row }"><span class="num">{{ row.qty }}</span></template></el-table-column>
         <el-table-column prop="startTime" label="计划开始" width="145" />
         <el-table-column prop="endTime" label="计划结束" width="145" />
@@ -83,6 +91,11 @@
             <el-option v-for="m in materials" :key="m.id" :label="`${m.code} ${m.name}`" :value="m.id" />
           </el-select>
         </el-form-item>
+        <el-form-item label="所属工厂" required>
+          <el-select v-model="form.factoryId" style="width: 100%">
+            <el-option v-for="f in factories" :key="f.id" :label="f.name" :value="f.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="计划数量" required><el-input-number v-model="form.qty" :min="1" :controls="false" style="width: 100%" /></el-form-item>
         <el-form-item label="开始时间"><el-date-picker v-model="form.startTime" type="datetime" value-format="YYYY-MM-DD HH:mm" style="width: 100%" /></el-form-item>
         <el-form-item label="结束时间"><el-date-picker v-model="form.endTime" type="datetime" value-format="YYYY-MM-DD HH:mm" style="width: 100%" /></el-form-item>
@@ -101,6 +114,11 @@
         <el-form-item label="业务类型">
           <el-select v-model="extForm.bizType" style="width: 100%">
             <el-option label="生产计划" value="生产计划" /><el-option label="前工序计划" value="前工序计划" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="所属工厂">
+          <el-select v-model="extForm.factoryId" style="width: 100%">
+            <el-option v-for="f in factories" :key="f.id" :label="f.name" :value="f.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="计划号"><el-input v-model="extForm.planNo" placeholder="如 PP-EXT-20261205-001" /></el-form-item>
@@ -147,18 +165,23 @@ const loading = ref(false)
 const syncing = ref(false)
 const pushing = ref(false)
 const materials = ref<Entity[]>([])
+const factories = ref<Entity[]>([])
 const logs = ref<Entity[]>([])
 const formDialog = ref(false)
 const extDialog = ref(false)
 const logDialog = ref(false)
 const editing = ref(false)
-const query = reactive({ page: 1, pageSize: 10, planNo: '', materialId: '', source: '', syncStatus: '' })
-const form = reactive<Entity>({ materialId: '', qty: 1, startTime: now(), endTime: now(), remark: '' })
-const extForm = reactive<any>({ bizType: '生产计划', planNo: '', materialId: '', qty: 100, timeRange: [] })
+const query = reactive({ page: 1, pageSize: 10, planNo: '', materialId: '', factoryId: '', source: '', syncStatus: '' })
+const form = reactive<Entity>({ materialId: '', factoryId: 1, qty: 1, startTime: now(), endTime: now(), remark: '' })
+const extForm = reactive<any>({ bizType: '生产计划', planNo: '', materialId: '', qty: 100, factoryId: 1, timeRange: [] })
 
 const materialText = (id: number) => {
   const m = findById('material', id)
   return m ? `${m.code} ${m.name}` : refLabel('material', id)
+}
+const factoryText = (id: any) => {
+  const f = factories.value.find(x => Number(x.id) === Number(id))
+  return f ? f.name : '—'
 }
 
 async function load() {
@@ -170,7 +193,7 @@ async function load() {
 }
 async function loadLogs() { const res = await all('syncLog'); logs.value = res.data }
 function handleSearch() { query.page = 1; load() }
-function handleReset() { Object.assign(query, { page: 1, planNo: '', materialId: '', source: '', syncStatus: '' }); load() }
+function handleReset() { Object.assign(query, { page: 1, planNo: '', materialId: '', factoryId: '', source: '', syncStatus: '' }); load() }
 
 async function doSync() {
   syncing.value = true
@@ -188,7 +211,7 @@ async function pushExternal() {
     const res = await externalPush({
       planNo: extForm.planNo, materialId: extForm.materialId, qty: extForm.qty,
       startTime: extForm.timeRange?.[0] || now(), endTime: extForm.timeRange?.[1] || now(),
-      bizType: extForm.bizType,
+      bizType: extForm.bizType, factoryId: extForm.factoryId,
     })
     if (res.code === 200) { ElMessage.success(res.message); extDialog.value = false; load() }
     else ElMessage.error(res.message)
@@ -197,12 +220,12 @@ async function pushExternal() {
 }
 function openCreate() {
   editing.value = false
-  Object.assign(form, { id: undefined, materialId: '', qty: 1, startTime: now(), endTime: now(), remark: '', source: '手工' })
+  Object.assign(form, { id: undefined, materialId: '', factoryId: 1, qty: 1, startTime: now(), endTime: now(), remark: '', source: '手工' })
   formDialog.value = true
 }
 function openEdit(row: Entity) { editing.value = true; Object.assign(form, row); formDialog.value = true }
 async function save() {
-  if (!form.materialId || !form.qty) { ElMessage.warning('请填写物料与数量'); return }
+  if (!form.materialId || !form.factoryId || !form.qty) { ElMessage.warning('请填写物料、所属工厂与数量'); return }
   const payload = { ...form, source: '手工', syncStatus: '未同步', status: '待排产' }
   const res = editing.value ? await updateById('productionPlan', form.id, payload) : await create('productionPlan', payload)
   if (res.code === 200) { ElMessage.success('保存成功'); formDialog.value = false; load() }
@@ -215,5 +238,5 @@ async function del(row: Entity) {
     if (res.code === 200) { ElMessage.success('已删除'); load() }
   } catch { /* cancelled */ }
 }
-onMounted(async () => { const res = await all('material'); materials.value = res.data; load(); loadLogs() })
+onMounted(async () => { const [m, f] = await Promise.all([all('material'), all('factory')]); materials.value = m.data; factories.value = f.data; load(); loadLogs() })
 </script>

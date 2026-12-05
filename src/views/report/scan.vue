@@ -1,7 +1,7 @@
 <template>
   <ReportPage
-    title="总装条码上/下线记录"
-    description="所有条码上线、下线扫码作业记录，支持按时间、工单、条码、物料查询与导出。"
+    title="过站记录"
+    description="所有条码上线、过站、下线扫码作业记录，支持按时间、工单、条码、物料查询与导出。"
     resource="scanRecord"
     :columns="columns"
     :search-fields="searchFields"
@@ -29,7 +29,7 @@ const searchFields = ref<ReportField[]>([
   { prop: 'barcode', label: '条码' },
   { prop: 'orderNo', label: '工单号' },
   { prop: 'opTime', label: '时间范围', type: 'daterange' },
-  { prop: 'opType', label: '操作类型', type: 'select', options: [{ label: '上线', value: '上线' }, { label: '下线', value: '下线' }] },
+  { prop: 'opType', label: '操作类型', type: 'select', options: [{ label: '上线', value: '上线' }, { label: '过站', value: '过站' }, { label: '下线', value: '下线' }] },
 ])
 onMounted(async () => { const res = await all('material'); materials.value = res.data })
 </script>

@@ -15,6 +15,7 @@
           <div class="scan-op">
             <el-radio-group v-model="form.opType" size="large">
               <el-radio-button value="上线"><el-icon><Upload /></el-icon> 上线</el-radio-button>
+              <el-radio-button value="过站"><el-icon><Switch /></el-icon> 过站</el-radio-button>
               <el-radio-button value="下线"><el-icon><Download /></el-icon> 下线</el-radio-button>
             </el-radio-group>
           </div>
@@ -29,8 +30,8 @@
           </div>
 
           <div class="scan-grid">
-            <el-form-item label="产线"><el-select v-model="form.lineId" style="width: 100%"><el-option v-for="l in lines" :key="l.id" :label="l.name" :value="l.id" /></el-select></el-form-item>
-            <el-form-item label="工站"><el-select v-model="form.stationId" style="width: 100%"><el-option v-for="s in stations" :key="s.id" :label="s.name" :value="s.id" /></el-select></el-form-item>
+            <el-form-item label="产线"><el-select v-model="form.lineId" style="width: 100%" @change="onLineChange"><el-option v-for="l in lines" :key="l.id" :label="l.name" :value="l.id" /></el-select></el-form-item>
+            <el-form-item label="工站"><el-select v-model="form.stationId" style="width: 100%" @change="onStationChange"><el-option v-for="s in stationOptions" :key="s.id" :label="s.name" :value="s.id" /></el-select></el-form-item>
             <el-form-item label="操作人"><el-select v-model="form.operator" filterable allow-create style="width: 100%"><el-option v-for="o in operators" :key="o" :label="o" :value="o" /></el-select></el-form-item>
             <el-form-item label="容器类型">
               <el-select v-model="form.containerTypeId" clearable style="width: 100%" placeholder="可选">
@@ -49,7 +50,7 @@
               可在「系统管理 → 控制参数」调整。
             </div>
           </div>
-          <div v-if="stationKeyCount" class="notice-bar notice-bar--warn kp-notice">
+          <div v-if="form.opType === '上线' && stationKeyCount" class="notice-bar notice-bar--warn kp-notice">
             <el-icon><Connection /></el-icon>
             <div>
               当前工站工序「<b>{{ stationProcess }}</b>」已配置 <b>{{ stationKeyCount }}</b> 项关键件；
@@ -75,7 +76,7 @@
         </div>
         <el-table :data="records" stripe border size="small" style="width: 100%">
           <el-table-column prop="barcode" label="条码" width="170"><template #default="{ row }"><span class="text-mono" style="font-size: 10px">{{ row.barcode }}</span></template></el-table-column>
-          <el-table-column prop="opType" label="操作" width="72"><template #default="{ row }"><el-tag size="small" :type="row.opType === '上线' ? 'primary' : 'success'" effect="plain">{{ row.opType }}</el-tag></template></el-table-column>
+          <el-table-column prop="opType" label="操作" width="72"><template #default="{ row }"><el-tag size="small" :type="opTagType(row.opType)" effect="plain">{{ row.opType }}</el-tag></template></el-table-column>
           <el-table-column label="物料" min-width="130"><template #default="{ row }">{{ refLabel('material', row.materialId) }}</template></el-table-column>
           <el-table-column prop="operator" label="操作人" width="80" />
           <el-table-column prop="opTime" label="时间" width="140" />
@@ -115,7 +116,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Ticket, Crop, Upload, Download, InfoFilled, Connection } from '@element-plus/icons-vue'
+import { Ticket, Crop, Upload, Download, Switch, InfoFilled, Connection } from '@element-plus/icons-vue'
 import { all, scanBarcode, createKeyPartScan } from '@/api'
 import { refLabel, param, table } from '@/mock/db'
 import type { Entity } from '@/types'
@@ -134,6 +135,15 @@ const form = reactive<any>({
   barcode: '', opType: '上线', lineId: 1, stationId: 1,
   operator: '张琪', containerTypeId: '', qty: 1,
 })
+
+/** 工站仅展示所选产线下的工站 */
+const stationOptions = computed(() => stations.value.filter(s => Number(s.lineId) === Number(form.lineId)))
+function onLineChange() {
+  const first = stationOptions.value[0]
+  form.stationId = first ? first.id : ''
+}
+function onStationChange() { /* 工站切换时刷新关键件提示 */ }
+function opTagType(op: string) { return op === '上线' ? 'primary' : op === '过站' ? 'warning' : 'success' }
 
 const keyDialog = ref(false)
 const keyRows = ref<any[]>([])
@@ -219,6 +229,8 @@ onMounted(async () => {
   lines.value = l.data.filter(x => x.status === '1'); stations.value = s.data
   containerTypes.value = c.data; keyPartConfigs.value = k.data
   overflowCheck.value = param('OVERFLOW_CHECK', '1')
+  const first = stationOptions.value[0]
+  if (first) form.stationId = first.id
   if (unusedBarcode.value) sampleBarcode.value = unusedBarcode.value.barcode
   loadRecords()
 })

@@ -21,17 +21,23 @@
         <el-table-column type="selection" width="42" align="center" />
         <el-table-column type="index" label="#" width="46" align="center" />
         <el-table-column prop="batchNo" label="批次号" width="175"><template #default="{ row }"><span class="text-mono">{{ row.batchNo }}</span></template></el-table-column>
+        <el-table-column label="检验单号" width="165" align="center">
+          <template #default="{ row }">
+            <el-button v-if="ipqcOfBatch(row.batchNo)" link type="primary" size="small" @click="goInspect(row)">
+              <el-icon><Search /></el-icon> {{ ipqcOfBatch(row.batchNo)?.taskNo }}
+            </el-button>
+            <span v-else class="text-muted">—</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="orderNo" label="所属工单" width="165" />
         <el-table-column label="物料" min-width="170"><template #default="{ row }">{{ materialText(row.materialId) }}</template></el-table-column>
         <el-table-column prop="qty" label="批次数量" width="105" align="right"><template #default="{ row }"><span class="num">{{ row.qty }}</span></template></el-table-column>
         <el-table-column label="容器类型" width="115"><template #default="{ row }">{{ refLabel('containerType', row.containerTypeId) }}</template></el-table-column>
         <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><StatusTag :value="row.status" /></template></el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="145" />
-        <el-table-column label="操作" width="215" fixed="right" align="center">
+        <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="printOne(row)">标签</el-button>
-            <el-button v-if="nextStatus(row.status)" link type="success" size="small" @click="advance(row)">{{ nextStatus(row.status) }}</el-button>
-            <el-button v-if="row.status === '待检验'" link type="warning" size="small" @click="goInspect(row)">送检</el-button>
             <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -68,13 +74,13 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Printer, InfoFilled } from '@element-plus/icons-vue'
 import StatusTag from '@/components/StatusTag.vue'
 import BarcodePreview, { type LabelItem } from '@/components/BarcodePreview.vue'
-import { list, all, createPreBatch, removeById, changeBatchStatus } from '@/api'
+import { list, all, createPreBatch, removeById } from '@/api'
 import { findById, refLabel, param, table } from '@/mock/db'
 import type { Entity } from '@/types'
 
 const route = useRoute(); const router = useRouter()
 const rows = ref<Entity[]>([]); const total = ref(0); const loading = ref(false)
-const orders = ref<Entity[]>([]); const containerTypes = ref<Entity[]>([]); const materials = ref<Entity[]>([])
+const orders = ref<Entity[]>([]); const containerTypes = ref<Entity[]>([]); const materials = ref<Entity[]>([]); const ipqcTasks = ref<Entity[]>([])
 const selected = ref<Entity[]>([]); const createDialog = ref(false); const printDialog = ref(false)
 const printItems = ref<LabelItem[]>([]); const printCopies = ref('2')
 const query = reactive({ page: 1, pageSize: 10, batchNo: '', orderId: '', status: '' })
@@ -90,8 +96,6 @@ const capacityTip = computed(() => {
   if (param('OVERFLOW_CHECK', '1') === '0') return `容量校验已关闭：当前容量 ${cap.capacity}，本次数量 ${createForm.qty}。`
   return Number(createForm.qty) > Number(cap.capacity) ? `⚠ 超出容量 ${cap.capacity}，创建时将被拦截。` : `容量校验通过：${createForm.qty} / ${cap.capacity}`
 })
-const nextStatus = (s: string) => ({ '待生产': '待检验', '待检验': '合格', '合格': '已关闭', '不合格': '已关闭' } as Record<string, string>)[s]
-
 async function load() {
   loading.value = true
   try { const res = await list('preBatch', { ...query }); if (res.code === 200) { rows.value = res.data.list; total.value = res.data.total } }
@@ -110,12 +114,9 @@ async function createBatch() {
   if (res.code === 200) { ElMessage.success(res.message); createDialog.value = false; load(); router.replace({ path: '/pre/batch' }) }
   else ElMessage.error(res.message)
 }
-async function advance(row: Entity) {
-  const target = nextStatus(row.status)
-  const res = await changeBatchStatus(row.id, target as any)
-  if (res.code === 200) { ElMessage.success(`状态已流转至「${target}」`); load() } else ElMessage.error(res.message)
-}
 function goInspect(row: Entity) { router.push({ path: '/quality/inspection', query: { refId: row.id, refType: '前工序批次' } }) }
+/** 按批次号反查关联的过程检验 IPQC 任务 */
+function ipqcOfBatch(batchNo: string) { return ipqcTasks.value.find(t => t.batchNo === batchNo) }
 function toLabel(items: Entity[]): LabelItem[] {
   return items.map(b => ({
     barcode: `BAT-${b.batchNo}`,
@@ -128,5 +129,5 @@ function toLabel(items: Entity[]): LabelItem[] {
 function openPrint() { printItems.value = toLabel(selected.value); printCopies.value = param('DEFAULT_PRINT_COPIES', '2'); printDialog.value = true }
 function printOne(row: Entity) { printItems.value = toLabel([row]); printCopies.value = param('DEFAULT_PRINT_COPIES', '2'); printDialog.value = true }
 async function del(row: Entity) { try { await ElMessageBox.confirm(`确认删除批次「${row.batchNo}」吗？`, '删除确认', { type: 'warning' }); await removeById('preBatch', row.id); ElMessage.success('已删除'); load() } catch { /* cancelled */ } }
-onMounted(async () => { const [o, c, m] = await Promise.all([all('preOrder'), all('containerType'), all('material')]); orders.value = o.data; containerTypes.value = c.data; materials.value = m.data; load() })
+onMounted(async () => { const [o, c, m, ip] = await Promise.all([all('preOrder'), all('containerType'), all('material'), all('ipqcTask')]); orders.value = o.data; containerTypes.value = c.data; materials.value = m.data; ipqcTasks.value = ip.data; load() })
 </script>

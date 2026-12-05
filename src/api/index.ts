@@ -177,6 +177,7 @@ export async function syncPlan(bizType: '生产计划' | '前工序计划', sour
     const planNo = `${prefix}${now.slice(0, 10).replace(/-/g, '')}-${String(nextId(resource) + i).padStart(3, '0')}`
     const entity = insert(resource, {
       planNo, materialId, qty: 200 + Math.floor(Math.random() * 600),
+      factoryId: isAssembly ? 1 : 2,
       startTime: now, endTime: now, source: 'ERP', syncStatus: '同步成功',
       status: '待排产', remark: 'Mock 同步生成', createTime: now,
     })
@@ -189,14 +190,14 @@ export async function syncPlan(bizType: '生产计划' | '前工序计划', sour
   return ok({ count, created }, `同步成功，新增 ${created.length} 条计划`)
 }
 
-export async function externalPush(payload: { planNo: string; materialId: number; qty: number; startTime: string; endTime: string; bizType: string }): Promise<ApiResult<Entity>> {
+export async function externalPush(payload: { planNo: string; materialId: number; qty: number; startTime: string; endTime: string; bizType: string; factoryId?: number }): Promise<ApiResult<Entity>> {
   await delay(220)
   const isAssembly = payload.bizType !== '前工序计划'
   const resource = isAssembly ? 'productionPlan' : 'prePlan'
   if (table(resource).some(r => r.planNo === payload.planNo)) return fail('计划号已存在', 409)
   const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
   const entity = insert(resource, {
-    ...payload, source: '外部接入', syncStatus: '同步成功', status: '待排产',
+    ...payload, factoryId: payload.factoryId || (isAssembly ? 1 : 2), source: '外部接入', syncStatus: '同步成功', status: '待排产',
     createTime: now, remark: '外部 REST Mock 接入',
   })
   insert('syncLog', {
@@ -254,7 +255,7 @@ export async function generateBarcodes(orderId: number, count: number): Promise<
 }
 
 export async function scanBarcode(payload: {
-  barcode: string; opType: '上线' | '下线'; operator: string; lineId: number; stationId: number;
+  barcode: string; opType: '上线' | '过站' | '下线'; operator: string; lineId: number; stationId: number;
   containerTypeId?: number; qty?: number;
 }): Promise<ApiResult<Entity>> {
   await delay(180)
@@ -262,6 +263,7 @@ export async function scanBarcode(payload: {
   if (!bc) return fail('条码不存在，请核对后重试', 404)
   if (payload.opType === '上线' && bc.status === '已上线') return fail('该条码已上线，不可重复上线', 409)
   if (payload.opType === '下线' && bc.status !== '已上线') return fail('该条码未上线，无法下线', 409)
+  if (payload.opType === '过站' && bc.status !== '已上线') return fail('该条码未上线，无法过站', 409)
 
   // 容器超量校验（控制参数生效）
   if (payload.opType === '上线' && payload.containerTypeId && payload.qty) {
@@ -279,8 +281,80 @@ export async function scanBarcode(payload: {
     lineId: payload.lineId, stationId: payload.stationId,
     containerTypeId: payload.containerTypeId || '', qty: payload.qty || 1,
   })
-  update('barcode', bc.id, { status: payload.opType === '上线' ? '已上线' : '已下线' })
-  return ok(record, payload.opType === '上线' ? '上线扫码成功' : '下线扫码成功')
+  // 上线 → 已上线；下线 → 已下线；过站保持已上线
+  update('barcode', bc.id, { status: payload.opType === '上线' ? '已上线' : payload.opType === '下线' ? '已下线' : bc.status })
+  return ok(record, payload.opType === '上线' ? '上线扫码成功' : payload.opType === '过站' ? '过站扫码成功' : '下线扫码成功')
+}
+
+/* ---------------- 总装不良记录 / 不良维修 ---------------- */
+export async function createAssemblyNgRecord(payload: { sn: string; defectType: string; remark?: string; operator: string }): Promise<ApiResult<Entity>> {
+  await delay(180)
+  const bc = table('barcode').find(b => b.barcode === payload.sn.trim())
+  if (!bc) return fail('总装 SN 不存在，请核对后重试', 404)
+  if (table('assemblyNgRecord').some(r => r.sn === bc.barcode && r.status === '待维修')) return fail('该 SN 已存在待维修的不良记录，不可重复创建', 409)
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  const no = `NGA${now.slice(0, 10).replace(/-/g, '')}-${String(nextId('assemblyNgRecord')).padStart(3, '0')}`
+  return ok(insert('assemblyNgRecord', {
+    no, sn: bc.barcode, orderId: bc.orderId, orderNo: bc.orderNo, materialId: bc.materialId,
+    defectType: payload.defectType, qty: 1, status: '待维修',
+    creator: payload.operator, createTime: now, handler: '', handleTime: '', remark: payload.remark || '',
+  }), '不良记录单创建成功')
+}
+
+export async function submitAssemblyNgRepair(payload: { items: Array<{ id: number; result: '维修通过' | '已报废' }>; operator: string }): Promise<ApiResult<Entity[]>> {
+  await delay(220)
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  const results: Entity[] = []
+  for (const item of payload.items) {
+    const row = table('assemblyNgRecord').find(r => Number(r.id) === Number(item.id))
+    if (!row) return fail('不良记录不存在', 404)
+    if (row.status !== '待维修') return fail(`不良记录「${row.no}」已处理，不可重复维修`, 409)
+    update('assemblyNgRecord', row.id, {
+      status: item.result, handler: payload.operator, handleTime: now,
+      remark: item.result === '维修通过' ? '维修通过' : '维修不通过，作报废处理',
+    })
+    results.push({ ...row, status: item.result, handler: payload.operator, handleTime: now })
+  }
+  return ok(results, `已处理 ${results.length} 条不良记录`)
+}
+
+/* ---------------- 前工序不良处理单 ---------------- */
+export async function createPreNgRecord(payload: { batchNo: string; operator: string }): Promise<ApiResult<Entity>> {
+  await delay(180)
+  const batch = table('preBatch').find(b => b.batchNo === payload.batchNo.trim())
+  if (!batch) return fail('前工序批次号不存在，请核对后重试', 404)
+  if (table('preNgRecord').some(r => r.batchNo === batch.batchNo)) return fail('该批次已存在不良处理单，不可重复创建', 409)
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  const no = `NGP${now.slice(0, 10).replace(/-/g, '')}-${String(nextId('preNgRecord')).padStart(3, '0')}`
+  return ok(insert('preNgRecord', {
+    no, batchId: batch.id, batchNo: batch.batchNo, orderId: batch.orderId, orderNo: batch.orderNo,
+    materialId: batch.materialId, qty: Number(batch.qty), reworkQty: 0, scrapQty: 0,
+    status: '待处理', creator: payload.operator, createTime: now, handler: '', handleTime: '', remark: '',
+  }), '不良处理单创建成功')
+}
+
+export async function handlePreNgRecord(payload: { id: number; reworkQty: number; scrapQty: number; operator: string }): Promise<ApiResult<Entity>> {
+  await delay(200)
+  const row = table('preNgRecord').find(r => Number(r.id) === Number(payload.id))
+  if (!row) return fail('不良处理单不存在', 404)
+  if (row.status === '已处理') return fail('该不良处理单已处理完毕', 409)
+  const rework = Number(payload.reworkQty) || 0
+  const scrap = Number(payload.scrapQty) || 0
+  if (rework < 0 || scrap < 0) return fail('返修 / 报废数量不能为负数', 400)
+  const remain = Number(row.qty) - Number(row.reworkQty) - Number(row.scrapQty)
+  if (rework + scrap <= 0) return fail('请至少填写一项处理数量', 400)
+  if (rework + scrap > remain) return fail(`处理数量超出剩余未处理数量 ${remain}`, 400)
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  const done = Number(row.reworkQty) + rework + Number(row.scrapQty) + scrap >= Number(row.qty)
+  const patch: Record<string, any> = {
+    reworkQty: Number(row.reworkQty) + rework,
+    scrapQty: Number(row.scrapQty) + scrap,
+    status: done ? '已处理' : '部分处理',
+    handler: row.handler ? row.handler : payload.operator,
+    handleTime: row.handleTime ? row.handleTime : now,
+  }
+  update('preNgRecord', row.id, patch)
+  return ok({ ...row, ...patch }, done ? '处理完毕，单据已关闭' : '处理已提交，单据仍为部分处理')
 }
 
 export async function createKeyPartScan(payload: Entity): Promise<ApiResult<Entity>> {
