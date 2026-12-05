@@ -240,29 +240,41 @@ export function createSeedData(): DBShape {
     }
   }
 
-  /* ---------------- 质量 ---------------- */
+  /* ---------------- 质量：检验标准（主子表：一个标准含多个检验项目） ---------------- */
+  const STD_TYPES = ['来料', '过程', '成品']
+  const STD_ITEM_POOL = [
+    { name: '外观', itemType: 'qualitative', criteria: '表面无划痕、无污渍、无变形', unit: '', min: null, max: null },
+    { name: '标识清晰度', itemType: 'qualitative', criteria: '标识完整、印刷清晰', unit: '', min: null, max: null },
+    { name: '密封性能', itemType: 'qualitative', criteria: '无渗漏、开启正常', unit: '', min: null, max: null },
+    { name: '包装完整性', itemType: 'qualitative', criteria: '包装完好无破损', unit: '', min: null, max: null },
+    { name: '装配间隙', itemType: 'quantitative', criteria: '', unit: 'mm', min: 0, max: 0.5 },
+    { name: '关键尺寸', itemType: 'quantitative', criteria: '', unit: 'mm', min: 19.8, max: 20.2 },
+    { name: '耐压强度', itemType: 'quantitative', criteria: '', unit: 'MPa', min: 1.2, max: 2.0 },
+    { name: '壁厚', itemType: 'quantitative', criteria: '', unit: 'mm', min: 1.5, max: 2.5 },
+    { name: '绝缘电阻', itemType: 'quantitative', criteria: '', unit: 'MΩ', min: 100, max: 500 },
+    { name: '燃气热负荷', itemType: 'quantitative', criteria: '', unit: 'kW', min: 15.5, max: 16.5 },
+  ]
   db.inspectStandard = []
-  let stdId = 1
-  for (const m of db.material) {
-    const quantitative = m.type === '成品' || m.type === '关键件'
+  for (let i = 0; i < 18; i++) {
+    const m = db.material[i % db.material.length]
+    const count = [4, 5, 6, 7][i % 4]
+    const itemList = Array.from({ length: count }, (_, j) => ({
+      id: `it-${i + 1}-${j + 1}`,
+      ...STD_ITEM_POOL[(i * 3 + j) % STD_ITEM_POOL.length],
+    }))
     db.inspectStandard.push({
-      id: stdId++, materialId: m.id,
-      type: quantitative ? '定量' : '定性',
-      itemName: quantitative ? '关键尺寸/性能参数' : '外观与包装',
-      upper: quantitative ? int(100, 120) : null,
-      lower: quantitative ? int(80, 95) : null,
-      target: quantitative ? 100 : null,
-      passItem: quantitative ? '' : '无划伤、无变形、标识清晰',
-      defectLevel: quantitative ? '' : '轻微/严重/致命',
-      status: '1',
+      id: i + 1,
+      code: `STD-${String(i + 1).padStart(3, '0')}`,
+      name: `${m.name}检验标准`,
+      materialId: m.id,
+      type: STD_TYPES[i % 3],
+      version: `V${(i % 3) + 1}.${i % 5}`,
+      status: i % 9 === 0 ? '停用' : '生效',
+      items: itemList.length,
+      itemList,
+      createTime: d(-60 + i),
     })
   }
-  // 补充定性标准
-  db.inspectStandard.push({
-    id: stdId++, materialId: 8, type: '定性', itemName: '钣金外观',
-    upper: null, lower: null, target: null,
-    passItem: '无毛刺、无划痕、涂层均匀', defectLevel: '轻微/严重', status: '1',
-  })
 
   db.samplingRule = [
     { id: 1, code: 'SR01', name: '固定 5 件抽检', method: '固定数量', fixedQty: 5, ratio: null, batchMin: null, batchMax: null, acceptNum: 0, rejectNum: 1, status: '1' },

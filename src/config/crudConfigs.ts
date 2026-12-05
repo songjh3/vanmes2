@@ -178,31 +178,7 @@ export const capacityConfig: CrudConfig = {
 }
 
 /* ============ 质量 / 设备 / 模具（台账类） ============ */
-export const inspectStandardConfig: CrudConfig = {
-  title: '物料检验标准', description: '定量标准维护上下限与目标值；定性标准维护合格项与缺陷等级。', resource: 'inspectStandard',
-  columns: [
-    { prop: 'materialId', label: '物料', minWidth: 180, type: 'ref', refResource: 'material' },
-    { prop: 'type', label: '标准类型', width: 100, type: 'options', options: [{ label: '定量', value: '定量', type: 'info' }, { label: '定性', value: '定性', type: 'warning' }] },
-    { prop: 'itemName', label: '检验项目', width: 170 },
-    { prop: 'lower', label: '下限', width: 80, type: 'num' },
-    { prop: 'target', label: '目标值', width: 80, type: 'num' },
-    { prop: 'upper', label: '上限', width: 80, type: 'num' },
-    { prop: 'passItem', label: '合格项', minWidth: 180 },
-    { prop: 'status', label: '状态', width: 85, type: 'status' },
-  ],
-  search: [{ prop: 'materialId', label: '物料', type: 'select', refResource: 'material' }, { prop: 'type', label: '类型', type: 'select', options: [{ label: '定量', value: '定量' }, { label: '定性', value: '定性' }] }],
-  form: [
-    { prop: 'materialId', label: '物料', type: 'select', refResource: 'material', required: true, span: 12 },
-    { prop: 'type', label: '标准类型', type: 'select', options: [{ label: '定量', value: '定量' }, { label: '定性', value: '定性' }], required: true, span: 12 },
-    { prop: 'itemName', label: '检验项目', required: true, span: 24 },
-    { prop: 'lower', label: '下限', type: 'number', span: 8 },
-    { prop: 'target', label: '目标值', type: 'number', span: 8 },
-    { prop: 'upper', label: '上限', type: 'number', span: 8 },
-    { prop: 'passItem', label: '合格项描述', span: 24 },
-    { prop: 'defectLevel', label: '缺陷等级', span: 12 },
-    { prop: 'status', label: '状态', type: 'select', options: statusOptions, defaultValue: '1', span: 12 },
-  ],
-}
+// 检验标准已改为自定义主子表页面（标准 + 多个检验项目），见 src/views/quality/standard.vue
 
 export const samplingRuleConfig: CrudConfig = {
   title: '抽样规则', description: '支持固定数量、按比例、按批量区间抽样，并配置合格/不合格判定数。', resource: 'samplingRule',

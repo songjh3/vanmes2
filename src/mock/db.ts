@@ -20,6 +20,11 @@ function load(): DBShape {
             if (!u.dataPermissions) u.dataPermissions = s?.dataPermissions || { factory: [], workshop: [], line: [], station: [] }
           })
         }
+        // 版本迁移：检验标准升级为「主子表」结构（标准 + 多个检验项目）
+        const standards: Entity[] = parsed.inspectStandard || []
+        if (standards.some(s => !Array.isArray(s.itemList))) {
+          parsed.inspectStandard = createSeedData().inspectStandard
+        }
         return parsed
       }
     }
