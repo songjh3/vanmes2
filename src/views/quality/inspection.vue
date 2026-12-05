@@ -1,13 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">过程检验 IPQC</h1>
-        <div class="page-desc">生产过程检验（首检 / 末检 / 抽检）：按检验标准带出检验项目，多样本报告录入，提交后锁定只读。</div>
-      </div>
-      <div class="page-actions"><el-button :icon="Download" @click="handleExport">导出 CSV</el-button></div>
-    </div>
-
     <div class="metric-strip mb-3">
       <div class="metric"><div class="metric-label">检验任务总数</div><div class="metric-value">{{ stats.total }}</div></div>
       <div class="metric metric--warning"><div class="metric-label">待检验 / 检验中</div><div class="metric-value">{{ stats.pending }}</div></div>
@@ -20,7 +12,10 @@
         <el-form-item label="关键字"><el-input v-model="query.keyword" clearable placeholder="任务编号 / 物料编码 / 物料名称 / 批次号" style="width: 250px" /></el-form-item>
         <el-form-item label="状态"><el-select v-model="query.status" clearable placeholder="全部状态" style="width: 130px"><el-option v-for="s in STATUS_DICT" :key="s.value" :label="s.label" :value="s.value" /></el-select></el-form-item>
         <el-form-item label="检验日期"><el-date-picker v-model="query.dateRange" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD" style="width: 240px" /></el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button :icon="Download" @click="handleExport">导出 CSV</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

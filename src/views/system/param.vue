@@ -1,11 +1,11 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">控制参数</h1>
-        <div class="page-desc">键值参数配置，修改后立即生效于对应业务模块。</div>
-      </div>
-      <div class="page-actions"><el-tag type="success" effect="plain" size="small"><span class="pulse-dot"></span> 实时生效</el-tag></div>
+    <div class="filter-bar filter-bar--actions">
+      <el-form @submit.prevent>
+        <el-form-item class="filter-actions">
+          <el-tag type="success" effect="plain" size="small"><span class="pulse-dot"></span> 实时生效</el-tag>
+        </el-form-item>
+      </el-form>
     </div>
 
     <div class="notice-bar">

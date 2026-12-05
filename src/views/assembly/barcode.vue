@@ -1,16 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">工单条码</h1>
-        <div class="page-desc">按工单批量生成唯一 Code128 条码，支持选择、份数设置、打印预览与分页打印。</div>
-      </div>
-      <div class="page-actions">
-        <el-button :icon="Printer" :disabled="!selected.length" @click="openPrint">批量打印 ({{ selected.length }})</el-button>
-        <el-button type="primary" :icon="Plus" @click="genDialog = true">生成条码</el-button>
-      </div>
-    </div>
-
     <div class="metric-strip mb-3">
       <div class="metric"><div class="metric-label">条码总数</div><div class="metric-value">{{ stats.total }}</div></div>
       <div class="metric metric--warning"><div class="metric-label">未使用</div><div class="metric-value">{{ stats.unused }}</div></div>
@@ -32,7 +21,11 @@
             <el-option v-for="s in ['未使用', '已上线', '已下线', '已报废']" :key="s" :label="s" :value="s" />
           </el-select>
         </el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button :icon="Printer" :disabled="!selected.length" @click="openPrint">批量打印 ({{ selected.length }})</el-button>
+          <el-button type="primary" :icon="Plus" @click="genDialog = true">生成条码</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

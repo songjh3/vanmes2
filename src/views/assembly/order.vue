@@ -1,15 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">生产工单</h1>
-        <div class="page-desc">从生产计划拆分创建，状态机：待生产 → 生产中 → 已完成 → 已关闭。</div>
-      </div>
-      <div class="page-actions">
-        <el-button type="primary" :icon="Plus" @click="openCreate">从计划拆分</el-button>
-      </div>
-    </div>
-
     <div class="metric-strip mb-3">
       <div class="metric"><div class="metric-label">工单总数</div><div class="metric-value">{{ stats.total }}</div></div>
       <div class="metric metric--warning"><div class="metric-label">待生产</div><div class="metric-value">{{ stats.wait }}</div></div>
@@ -35,7 +25,10 @@
             <el-option v-for="w in workshops" :key="w.id" :label="w.name" :value="w.id" />
           </el-select>
         </el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button type="primary" :icon="Plus" @click="openCreate">从计划拆分</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

@@ -1,11 +1,11 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">总装扫码</h1>
-        <div class="page-desc">条码上线 / 下线扫码作业，写入扫码记录作为报表唯一数据来源。</div>
-      </div>
-      <div class="page-actions"><el-tag type="success" effect="plain" size="small"><span class="pulse-dot"></span> 扫码终端已连接</el-tag></div>
+    <div class="filter-bar filter-bar--actions">
+      <el-form @submit.prevent>
+        <el-form-item class="filter-actions">
+          <el-tag type="success" effect="plain" size="small"><span class="pulse-dot"></span> 扫码终端已连接</el-tag>
+        </el-form-item>
+      </el-form>
     </div>
 
     <div class="scan-layout">

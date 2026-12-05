@@ -1,19 +1,12 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">{{ config.title }}</h1>
-        <div class="page-desc" v-if="config.description">{{ config.description }}</div>
-      </div>
-      <div class="page-actions">
-        <slot name="head-actions" />
-        <el-button v-if="!config.readonly" type="primary" :icon="Plus" @click="openCreate">新增</el-button>
-      </div>
-    </div>
-
     <slot name="notice" />
 
-    <div class="filter-bar" v-if="config.search?.length">
+    <div
+      class="filter-bar"
+      :class="{ 'filter-bar--actions': !config.search?.length }"
+      v-if="config.search?.length || !config.readonly || !!slots['head-actions']"
+    >
       <el-form :model="query" @submit.prevent="handleSearch">
         <el-form-item v-for="f in config.search" :key="f.prop" :label="f.label">
           <el-select
@@ -34,9 +27,14 @@
             style="width: 165px" @keyup.enter="handleSearch"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+        <el-form-item class="filter-actions">
+          <template v-if="config.search?.length">
+            <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+            <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          </template>
+          <span v-if="config.search?.length && hasHeadButtons" class="filter-btn-sep"></span>
+          <slot name="head-actions" />
+          <el-button v-if="!config.readonly" type="primary" :icon="Plus" @click="openCreate">新增</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -75,6 +73,12 @@
             <slot :name="`cell-${col.prop}`" :row="row" :value="row[col.prop]">
               <StatusTag v-if="col.type === 'status'" :value="row[col.prop]" />
               <span v-else-if="col.type === 'ref'" class="text-muted">{{ refText(col, row[col.prop]) }}</span>
+              <span v-else-if="col.type === 'path'" class="path-cell">
+                <template v-for="(p, i) in pathItems(col, row)" :key="i">
+                  <span v-if="i" class="path-sep">›</span>
+                  <span :class="{ 'path-leaf': i === pathItems(col, row).length - 1 }">{{ p }}</span>
+                </template>
+              </span>
               <span v-else-if="col.type === 'num'" class="num">{{ row[col.prop] ?? '—' }}</span>
               <span v-else-if="col.type === 'options'" :style="optionStyle(col, row[col.prop])">{{ optionLabel(col, row[col.prop]) }}</span>
               <span v-else-if="col.type === 'date'" class="text-muted">{{ row[col.prop] || '—' }}</span>
@@ -85,6 +89,7 @@
         <el-table-column v-if="!config.hideActions" label="操作" :width="config.actionWidth || 130" fixed="right" align="center">
           <template #default="{ row }">
             <slot name="row-actions" :row="row" :reload="load">
+              <slot name="row-actions-before" :row="row" />
               <el-button v-if="!config.readonly" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
               <el-button v-if="!config.readonly" link type="danger" size="small" @click="removeOne(row)">删除</el-button>
               <span v-if="config.readonly" class="text-muted">—</span>
@@ -111,32 +116,37 @@
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row :gutter="16">
-          <el-col v-for="f in config.form" :key="f.prop" :span="f.span || 24">
+          <el-col v-for="f in visibleFormFields" :key="f.prop" :span="f.span || 24">
             <el-form-item :label="f.label" :prop="f.prop">
               <el-select
                 v-if="f.type === 'select'" v-model="form[f.prop]" filterable clearable
                 :placeholder="f.placeholder || `请选择${f.label}`" style="width: 100%"
-                :disabled="f.disabled || (isEdit && f.disabledInEdit)"
+                :disabled="fieldDisabled(f)"
               >
                 <el-option v-for="o in resolvedOptions(f)" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
+              <CascadeSelect
+                v-else-if="f.type === 'cascade'" v-model="form[f.prop]"
+                :steps="f.steps || []" :disabled="fieldDisabled(f)"
+              />
               <el-input-number
                 v-else-if="f.type === 'number'" v-model="form[f.prop]"
                 :min="f.min ?? 0" :max="f.max" :controls="false"
-                style="width: 100%" :disabled="f.disabled || (isEdit && f.disabledInEdit)"
+                style="width: 100%" :disabled="fieldDisabled(f)"
               />
               <el-input
                 v-else-if="f.type === 'textarea'" v-model="form[f.prop]" type="textarea"
-                :rows="3" :placeholder="f.placeholder || ''" :disabled="f.disabled"
+                :rows="3" :placeholder="f.placeholder || ''" :disabled="fieldDisabled(f)"
               />
-              <el-switch v-else-if="f.type === 'switch'" v-model="form[f.prop]" active-value="1" inactive-value="0" />
+              <el-switch v-else-if="f.type === 'switch'" v-model="form[f.prop]" active-value="1" inactive-value="0" :disabled="fieldDisabled(f)" />
               <el-date-picker
                 v-else-if="f.type === 'date' || f.type === 'datetime'"
                 v-model="form[f.prop]" :type="f.type === 'date' ? 'date' : 'datetime'"
                 :value-format="f.type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm'"
-                style="width: 100%" :disabled="f.disabled"
+                style="width: 100%" :disabled="fieldDisabled(f)"
               />
-              <el-input v-else v-model="form[f.prop]" :placeholder="f.placeholder || `请输入${f.label}`" :disabled="f.disabled || (isEdit && f.disabledInEdit)" />
+              <el-input v-else v-model="form[f.prop]" :placeholder="f.placeholder || `请输入${f.label}`" :disabled="fieldDisabled(f)" />
+              <div v-if="f.hint" class="field-hint">{{ f.hint }}</div>
             </el-form-item>
           </el-col>
         </el-row>
@@ -150,12 +160,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, useSlots, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus'
 import { Plus, Search, Refresh, Delete } from '@element-plus/icons-vue'
 import StatusTag from './StatusTag.vue'
+import CascadeSelect, { type CascadeStep } from './CascadeSelect.vue'
 import { list as apiList, all as apiAll, create as apiCreate, updateById, removeById, removeBatch as apiRemoveBatch } from '@/api'
-import { refLabel } from '@/mock/db'
+import { refLabel, findById } from '@/mock/db'
 import type { Option, Entity } from '@/types'
 
 export interface CrudColumn {
@@ -164,20 +175,31 @@ export interface CrudColumn {
   width?: string | number
   minWidth?: string | number
   align?: 'left' | 'center' | 'right'
-  type?: 'text' | 'status' | 'ref' | 'num' | 'date' | 'options'
+  type?: 'text' | 'status' | 'ref' | 'num' | 'date' | 'options' | 'path'
   refResource?: string
   refField?: string
   options?: Option[]
+  /** 选项取自数据字典（sysDict.code），下拉与列表展示同源 */
+  dictCode?: string
   sortable?: boolean
+  /** type='path'：由叶子外键逐级向上反查，展示完整归属路径 */
+  path?: {
+    leafProp: string
+    steps: Array<{ resource: string; parentKey?: string; labelField?: string }>
+  }
 }
 
 export interface CrudField {
   prop: string
   label: string
-  type?: 'input' | 'select' | 'number' | 'textarea' | 'switch' | 'date' | 'datetime'
+  type?: 'input' | 'select' | 'number' | 'textarea' | 'switch' | 'date' | 'datetime' | 'cascade'
   options?: Option[] | string
   refResource?: string
   refField?: string
+  /** 选项取自数据字典（sysDict.code），而非硬编码 */
+  dictCode?: string
+  /** type='cascade'：逐层归属选择，v-model 绑定叶子外键 */
+  steps?: CascadeStep[]
   required?: boolean
   span?: number
   placeholder?: string
@@ -185,6 +207,10 @@ export interface CrudField {
   max?: number
   disabled?: boolean
   disabledInEdit?: boolean
+  /** 编码字段：新增时隐藏并由系统自动生成，编辑时置灰（prop==='code' 自动识别） */
+  autoCode?: boolean
+  /** 字段下方的数据来源提示，如「选项来源：数据字典 · 工序」 */
+  hint?: string
   defaultValue?: any
 }
 
@@ -208,6 +234,7 @@ export interface CrudConfig {
 
 const props = defineProps<{ config: CrudConfig }>()
 const emit = defineEmits<{ (e: 'loaded', rows: Entity[]): void }>()
+const slots = useSlots()
 
 const rows = ref<Entity[]>([])
 const total = ref(0)
@@ -221,15 +248,36 @@ const isEdit = ref(false)
 const form = reactive<Record<string, any>>({})
 const formRef = ref<FormInstance>()
 const optionCache = reactive<Record<string, Option[]>>({})
+
+const hasHeadButtons = computed(() => !props.config.readonly || !!slots['head-actions'])
+
+/** 编码字段：新增不显示（后端自动生成），编辑显示并置灰 */
+function isAutoCode(f: CrudField): boolean {
+  return f.autoCode === true || f.prop === 'code'
+}
+const visibleFormFields = computed(() => props.config.form.filter(f => isEdit.value || !isAutoCode(f)))
+function fieldDisabled(f: CrudField): boolean {
+  return !!f.disabled || (isEdit.value && (!!f.disabledInEdit || isAutoCode(f)))
+}
+
 const rules = computed(() => {
   const r: Record<string, any[]> = {}
   props.config.form.forEach(f => {
-    if (f.required) r[f.prop] = [{ required: true, message: `请输入${f.label}`, trigger: 'blur' }]
+    if (f.required && !(isAutoCode(f) && !isEdit.value)) r[f.prop] = [{
+      required: true,
+      message: f.type === 'cascade' ? '请按层级完成归属选择' : `请输入${f.label}`,
+      trigger: f.type === 'cascade' ? 'change' : 'blur',
+    }]
   })
   return r
 })
 
+function colOptions(col: CrudColumn): Option[] {
+  if (col.dictCode) return optionCache[`dict:${col.dictCode}`] || []
+  return col.options || []
+}
 function resolvedOptions(f: any): Option[] {
+  if (f.dictCode) return optionCache[`dict:${f.dictCode}`] || []
   if (typeof f.options === 'string') return optionCache[f.options] || []
   if (f.options) return f.options
   if (f.refResource) return optionCache[`${f.refResource}:${f.refField || 'name'}`] || []
@@ -238,24 +286,46 @@ function resolvedOptions(f: any): Option[] {
 
 async function loadOptions() {
   const refs = new Set<string>()
+  const dicts = new Set<string>()
   const collect = (fields: any[] = []) => fields.forEach(f => {
-    if (typeof f.options === 'string') refs.add(f.options)
+    if (f.dictCode) dicts.add(f.dictCode)
+    else if (typeof f.options === 'string') refs.add(f.options)
     else if (f.refResource) refs.add(`${f.refResource}:${f.refField || 'name'}`)
   })
   collect(props.config.form)
   collect(props.config.search)
   props.config.columns.forEach(c => {
-    if (c.refResource) refs.add(`${c.refResource}:${c.refField || 'name'}`)
-    if (typeof c.options === 'string') refs.add(c.options)
+    if (c.dictCode) dicts.add(c.dictCode)
+    else if (c.refResource) refs.add(`${c.refResource}:${c.refField || 'name'}`)
+    else if (typeof c.options === 'string') refs.add(c.options)
   })
+  // 引用表与字典并行加载，避免字典页面首屏串行等待
+  const tasks: Array<Promise<void>> = []
   for (const key of refs) {
     if (optionCache[key]) continue
-    const [resource, field = 'name'] = key.split(':')
-    const res = await apiAll(resource)
-    if (res.code === 200) {
-      optionCache[key] = res.data.map(r => ({ label: r[field] ?? r.name ?? r.code, value: r.id }))
-    }
+    tasks.push((async () => {
+      const [resource, field = 'name'] = key.split(':')
+      const res = await apiAll(resource)
+      if (res.code === 200) optionCache[key] = res.data.map(r => ({ label: r[field] ?? r.name ?? r.code, value: r.id }))
+    })())
   }
+  if (dicts.size) {
+    tasks.push((async () => {
+      const [dres, ires] = await Promise.all([apiAll('sysDict'), apiAll('sysDictItem')])
+      for (const code of dicts) {
+        const cacheKey = `dict:${code}`
+        if (optionCache[cacheKey]) continue
+        const dict = dres.data.find(d => d.code === code)
+        optionCache[cacheKey] = dict
+          ? [...ires.data]
+              .filter(i => String(i.dictId) === String(dict.id) && i.status !== '0')
+              .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0))
+              .map(i => ({ label: i.label, value: i.value }))
+          : []
+      }
+    })())
+  }
+  await Promise.all(tasks)
 }
 
 async function load() {
@@ -306,6 +376,8 @@ async function submit() {
   saving.value = true
   try {
     const payload = props.config.transform ? props.config.transform({ ...form }, isEdit.value) : { ...form }
+    // 编码字段不在新增表单中录入，交由服务端按规则自动生成
+    if (!isEdit.value) props.config.form.filter(f => isAutoCode(f)).forEach(f => { delete payload[f.prop] })
     let res
     if (isEdit.value) res = await updateById(props.config.resource, form.id, payload)
     else res = await apiCreate(props.config.resource, payload)
@@ -339,12 +411,27 @@ function refText(col: CrudColumn, value: any) {
   if (!col.refResource) return value ?? '—'
   return refLabel(col.refResource, value, col.refField || 'name')
 }
+
+/** 由叶子外键逐级向上反查，返回完整归属层级名称 */
+function pathItems(col: CrudColumn, row: Entity): string[] {
+  const cfg = col.path
+  if (!cfg) return ['—']
+  const labels: string[] = []
+  let id: any = row[cfg.leafProp]
+  for (let i = cfg.steps.length - 1; i >= 0; i--) {
+    const step = cfg.steps[i]
+    const r = (id === undefined || id === null || id === '') ? undefined : findById(step.resource, id)
+    labels.unshift(r ? String(r[step.labelField || 'name'] ?? r.code ?? r.id) : '—')
+    id = i > 0 && r ? r[step.parentKey || ''] : undefined
+  }
+  return labels
+}
 function optionLabel(col: CrudColumn, value: any) {
-  const o = col.options?.find(x => String(x.value) === String(value))
+  const o = colOptions(col).find(x => String(x.value) === String(value))
   return o?.label ?? value ?? '—'
 }
 function optionStyle(col: CrudColumn, value: any) {
-  const o = col.options?.find(x => String(x.value) === String(value))
+  const o = colOptions(col).find(x => String(x.value) === String(value))
   const t = o?.type
   return t === 'success' ? { color: 'var(--success)' } : t === 'danger' ? { color: 'var(--danger)' } : t === 'warning' ? { color: 'var(--warning)' } : {}
 }

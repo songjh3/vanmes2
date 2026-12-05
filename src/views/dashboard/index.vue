@@ -1,14 +1,12 @@
 <template>
   <div class="page dashboard">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">生产运营总览</h1>
-        <div class="page-desc">{{ greeting }}，{{ auth.user?.realName }} · 以下是当前演示数据的实时概览</div>
-      </div>
-      <div class="page-actions">
-        <el-tag type="info" effect="plain" size="small">数据范围：全工厂</el-tag>
-        <el-button :icon="Refresh" size="small" @click="load">刷新</el-button>
-      </div>
+    <div class="filter-bar filter-bar--actions">
+      <el-form @submit.prevent>
+        <el-form-item class="filter-actions">
+          <el-tag type="info" effect="plain" size="small">数据范围：全工厂</el-tag>
+          <el-button :icon="Refresh" size="small" @click="load">刷新</el-button>
+        </el-form-item>
+      </el-form>
     </div>
 
     <div class="metric-strip">

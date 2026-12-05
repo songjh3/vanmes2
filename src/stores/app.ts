@@ -26,9 +26,26 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
+  /** 关闭其他：保留首页（不可关闭）与指定标签 */
   const closeOthers = (path: string) => {
-    tabs.value = tabs.value.filter(t => t.path === path)
-    activeTab.value = path
+    tabs.value = tabs.value.filter(t => t.path === path || t.path === '/dashboard')
+    if (!tabs.value.some(t => t.path === activeTab.value)) activeTab.value = path
+  }
+
+  /** 关闭左侧：保留首页与指定标签及其右侧 */
+  const closeLeft = (path: string) => {
+    const idx = tabs.value.findIndex(t => t.path === path)
+    if (idx < 0) return
+    tabs.value = tabs.value.filter((t, i) => t.path === '/dashboard' || i >= idx)
+    if (!tabs.value.some(t => t.path === activeTab.value)) activeTab.value = path
+  }
+
+  /** 关闭右侧：保留首页与指定标签及其左侧 */
+  const closeRight = (path: string) => {
+    const idx = tabs.value.findIndex(t => t.path === path)
+    if (idx < 0) return
+    tabs.value = tabs.value.filter((t, i) => t.path === '/dashboard' || i <= idx)
+    if (!tabs.value.some(t => t.path === activeTab.value)) activeTab.value = path
   }
 
   const closeAll = () => {
@@ -42,5 +59,5 @@ export const useAppStore = defineStore('app', () => {
     return map
   })
 
-  return { sidebarCollapsed, tabs, activeTab, systemName, addTab, closeTab, closeOthers, closeAll, menuMap }
+  return { sidebarCollapsed, tabs, activeTab, systemName, addTab, closeTab, closeOthers, closeLeft, closeRight, closeAll, menuMap }
 })

@@ -30,6 +30,23 @@ function load(): DBShape {
         if (!Array.isArray(parsed.nqRecord)) parsed.nqRecord = []
         delete parsed.inspectOrder
         delete parsed.inspectItem
+        // 版本迁移：补齐「工序」字典（工站维护时工序选项的数据来源）
+        const dicts: Entity[] = parsed.sysDict || []
+        if (!dicts.some(d => d.code === 'process_type')) {
+          const seed = createSeedData()
+          const procDict = seed.sysDict.find(d => d.code === 'process_type')
+          if (procDict) {
+            const newId = Math.max(0, ...dicts.map(d => Number(d.id) || 0)) + 1
+            const items: Entity[] = parsed.sysDictItem || []
+            let itemId = Math.max(0, ...items.map(i => Number(i.id) || 0)) + 1
+            dicts.push({ ...procDict, id: newId })
+            seed.sysDictItem
+              .filter(i => i.dictId === procDict.id)
+              .forEach(i => items.push({ ...i, id: itemId++, dictId: newId }))
+            parsed.sysDictItem = items
+          }
+          parsed.sysDict = dicts
+        }
         return parsed
       }
     }

@@ -1,17 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">生产计划</h1>
-        <div class="page-desc">支持手工创建、ERP 同步与外部 REST 接入；计划可拆分为生产工单。</div>
-      </div>
-      <div class="page-actions">
-        <el-button :icon="Connection" @click="extDialog = true">外部 REST 接入</el-button>
-        <el-button :icon="RefreshRight" :loading="syncing" @click="doSync">ERP 同步</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreate">新增计划</el-button>
-      </div>
-    </div>
-
     <div class="notice-bar">
       <el-icon><InfoFilled /></el-icon>
       <div>
@@ -41,6 +29,11 @@
         <el-form-item>
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+
+          <span class="filter-btn-sep"></span>
+          <el-button :icon="Connection" @click="extDialog = true">外部 REST 接入</el-button>
+          <el-button :icon="RefreshRight" :loading="syncing" @click="doSync">ERP 同步</el-button>
+          <el-button type="primary" :icon="Plus" @click="openCreate">新增计划</el-button>
         </el-form-item>
       </el-form>
     </div>

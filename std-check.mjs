@@ -110,7 +110,7 @@ try {
   await clickButton('新建检验标准')
   let d = await dialogInfo()
   must(d.title === '新建检验标准', '弹窗标题', d.title)
-  must(d.labels.length === 6 && d.labels.includes('标准编号') && d.labels.includes('适用物料') && d.labels.includes('检验类型'), '6 个基础字段', d.labels.join('/'))
+  must(d.labels.length === 5 && !d.labels.includes('标准编号') && d.labels.includes('适用物料') && d.labels.includes('检验类型'), '新增隐藏标准编号（自动生成），其余 5 个字段', d.labels.join('/'))
   must(d.itemRows === 2 && d.itemHeads.some(h => h.includes('判定标准')), '检验项目主子表默认 2 行', 'rows=' + d.itemRows)
   must(/共 2 项/.test(d.summary) && /定性 1 项/.test(d.summary) && /定量 1 项/.test(d.summary), '汇总条定性/定量统计', d.summary)
   must(d.hasAdd && d.hasDelete && d.footer.includes('保存检验标准'), '添加 / 删除 / 保存按钮齐全', d.footer.join('/'))

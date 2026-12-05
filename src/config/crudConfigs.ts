@@ -14,10 +14,6 @@ export const materialTypeOptions: Option[] = [
 export const containerTypeOptions: Option[] = [
   { label: '工装车', value: '工装车' }, { label: '托盘', value: '托盘' }, { label: '周转箱', value: '周转箱' },
 ]
-export const processTypeOptions: Option[] = [
-  { label: '上料', value: '上料' }, { label: '装配', value: '装配' }, { label: '检测', value: '检测' },
-  { label: '包装', value: '包装' }, { label: '入库', value: '入库' },
-]
 export const orderStatusOptions: Option[] = [
   { label: '待生产', value: '待生产', type: 'warning' }, { label: '生产中', value: '生产中', type: 'info' },
   { label: '已完成', value: '已完成', type: 'success' }, { label: '已关闭', value: '已关闭', type: 'neutral' },
@@ -60,37 +56,60 @@ export const workshopConfig: CrudConfig = {
 }
 
 export const lineConfig: CrudConfig = {
-  title: '产线管理', description: '车间下的生产产线，工单可指定产线。', resource: 'line',
+  title: '产线管理', description: '新增时按「工厂 → 车间」逐层选择归属，产线挂在所选车间下。', resource: 'line',
   columns: [
     { prop: 'code', label: '产线编码', width: 110 },
-    { prop: 'name', label: '产线名称', minWidth: 160 },
-    { prop: 'workshopId', label: '所属车间', width: 160, type: 'ref', refResource: 'workshop' },
+    { prop: 'name', label: '产线名称', minWidth: 150 },
+    { prop: 'path', label: '归属路径（工厂 / 车间）', minWidth: 240, type: 'path',
+      path: { leafProp: 'workshopId', steps: [
+        { resource: 'factory' },
+        { resource: 'workshop', parentKey: 'factoryId' },
+      ] } },
     { prop: 'status', label: '状态', width: 90, type: 'status' },
   ],
   search: [{ prop: 'code', label: '产线编码' }, { prop: 'name', label: '产线名称' }, { prop: 'workshopId', label: '所属车间', type: 'select', refResource: 'workshop' }],
   form: [
-    { prop: 'workshopId', label: '所属车间', type: 'select', refResource: 'workshop', required: true, span: 12 },
+    { prop: 'workshopId', label: '归属层级', type: 'cascade', required: true, span: 24,
+      steps: [
+        { key: 'factory', label: '工厂', resource: 'factory' },
+        { key: 'workshop', label: '车间', resource: 'workshop', parentKey: 'factoryId' },
+      ] },
     { prop: 'code', label: '产线编码', required: true, span: 12 },
-    { prop: 'name', label: '产线名称', required: true, span: 24 },
+    { prop: 'name', label: '产线名称', required: true, span: 12 },
     { prop: 'status', label: '状态', type: 'select', options: statusOptions, defaultValue: '1', span: 12 },
   ],
 }
 
 export const stationConfig: CrudConfig = {
-  title: '工站管理', description: '产线上的作业工站，扫码记录可关联到工站。', resource: 'station',
+  title: '工站管理', description: '新增时按「工厂 → 车间 → 产线」逐层选择归属，工站挂在所选产线下；工序选项取自数据字典。', resource: 'station',
   columns: [
     { prop: 'code', label: '工站编码', width: 110 },
-    { prop: 'name', label: '工站名称', minWidth: 180 },
-    { prop: 'lineId', label: '所属产线', width: 150, type: 'ref', refResource: 'line' },
-    { prop: 'processType', label: '工序类型', width: 100, type: 'options', options: processTypeOptions },
+    { prop: 'name', label: '工站名称', minWidth: 160 },
+    { prop: 'path', label: '归属路径（工厂 / 车间 / 产线）', minWidth: 280, type: 'path',
+      path: { leafProp: 'lineId', steps: [
+        { resource: 'factory' },
+        { resource: 'workshop', parentKey: 'factoryId' },
+        { resource: 'line', parentKey: 'workshopId' },
+      ] } },
+    { prop: 'processType', label: '工序', width: 100, type: 'options', dictCode: 'process_type' },
     { prop: 'status', label: '状态', width: 90, type: 'status' },
   ],
-  search: [{ prop: 'code', label: '工站编码' }, { prop: 'name', label: '工站名称' }, { prop: 'lineId', label: '所属产线', type: 'select', refResource: 'line' }],
+  search: [
+    { prop: 'code', label: '工站编码' }, { prop: 'name', label: '工站名称' },
+    { prop: 'lineId', label: '所属产线', type: 'select', refResource: 'line' },
+    { prop: 'processType', label: '工序', type: 'select', dictCode: 'process_type' },
+  ],
   form: [
-    { prop: 'lineId', label: '所属产线', type: 'select', refResource: 'line', required: true, span: 12 },
+    { prop: 'lineId', label: '归属层级', type: 'cascade', required: true, span: 24,
+      steps: [
+        { key: 'factory', label: '工厂', resource: 'factory' },
+        { key: 'workshop', label: '车间', resource: 'workshop', parentKey: 'factoryId' },
+        { key: 'line', label: '产线', resource: 'line', parentKey: 'workshopId' },
+      ] },
     { prop: 'code', label: '工站编码', required: true, span: 12 },
     { prop: 'name', label: '工站名称', required: true, span: 12 },
-    { prop: 'processType', label: '工序类型', type: 'select', options: processTypeOptions, required: true, span: 12 },
+    { prop: 'processType', label: '工序', type: 'select', dictCode: 'process_type', required: true, span: 12,
+      hint: '选项来源：系统管理 → 字典管理 → 工序（可在字典中维护）' },
     { prop: 'status', label: '状态', type: 'select', options: statusOptions, defaultValue: '1', span: 12 },
   ],
 }
@@ -137,7 +156,8 @@ export const containerTypeConfig: CrudConfig = {
 }
 
 export const containerConfig: CrudConfig = {
-  title: '容器台账', description: '容器实例编码与位置台账。', resource: 'container',
+  title: '容器台账', description: '容器实例编码与位置台账，支持标签打印预览。', resource: 'container',
+  actionWidth: 180,
   columns: [
     { prop: 'code', label: '容器编码', width: 120 },
     { prop: 'name', label: '容器名称', minWidth: 170 },

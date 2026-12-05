@@ -1,16 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">前工序批次</h1>
-        <div class="page-desc">工单下创建批次，校验数量与容器容量；状态机：待生产 → 待检验 → 合格/不合格 → 已关闭。</div>
-      </div>
-      <div class="page-actions">
-        <el-button :icon="Printer" :disabled="!selected.length" @click="openPrint">批次标签打印 ({{ selected.length }})</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreate">创建批次</el-button>
-      </div>
-    </div>
-
     <div class="notice-bar"><el-icon><InfoFilled /></el-icon><div>创建批次时校验<b>工单剩余可建数量</b>与<b>物料容器容量</b>（受控制参数开关影响）；批次标签支持模板选择、份数设置与分页打印预览。</div></div>
 
     <div class="filter-bar">
@@ -18,7 +7,11 @@
         <el-form-item label="批次号"><el-input v-model="query.batchNo" clearable placeholder="搜索批次号" style="width: 165px" /></el-form-item>
         <el-form-item label="工单"><el-select v-model="query.orderId" clearable filterable style="width: 175px"><el-option v-for="o in orders" :key="o.id" :label="o.orderNo" :value="o.id" /></el-select></el-form-item>
         <el-form-item label="状态"><el-select v-model="query.status" clearable style="width: 125px"><el-option v-for="s in ['待生产','待检验','合格','不合格','已关闭']" :key="s" :label="s" :value="s" /></el-select></el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button :icon="Printer" :disabled="!selected.length" @click="openPrint">批次标签打印 ({{ selected.length }})</el-button>
+          <el-button type="primary" :icon="Plus" @click="openCreate">创建批次</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

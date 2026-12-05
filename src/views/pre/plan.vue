@@ -1,17 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">前工序计划</h1>
-        <div class="page-desc">支持外部系统 Mock 同步与日志追踪，计划可拆分为前工序工单。</div>
-      </div>
-      <div class="page-actions">
-        <el-button :icon="Connection" @click="extDialog = true">外部 REST 接入</el-button>
-        <el-button :icon="RefreshRight" :loading="syncing" @click="doSync">外部同步</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreate">新增计划</el-button>
-      </div>
-    </div>
-
     <div class="notice-bar"><el-icon><InfoFilled /></el-icon><div>同步采用 Mock 适配器：<b>外部同步</b>模拟定时拉取，<b>外部 REST 接入</b>模拟上游推送；同步成败均写入 sync_log。</div></div>
 
     <div class="filter-bar">
@@ -19,7 +7,12 @@
         <el-form-item label="计划号"><el-input v-model="query.planNo" clearable placeholder="搜索计划号" style="width: 175px" /></el-form-item>
         <el-form-item label="物料"><el-select v-model="query.materialId" clearable filterable style="width: 170px"><el-option v-for="m in materials" :key="m.id" :label="`${m.code} ${m.name}`" :value="m.id" /></el-select></el-form-item>
         <el-form-item label="来源"><el-select v-model="query.source" clearable style="width: 125px"><el-option v-for="s in ['手工', '外部接入']" :key="s" :label="s" :value="s" /></el-select></el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button :icon="Connection" @click="extDialog = true">外部 REST 接入</el-button>
+          <el-button :icon="RefreshRight" :loading="syncing" @click="doSync">外部同步</el-button>
+          <el-button type="primary" :icon="Plus" @click="openCreate">新增计划</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

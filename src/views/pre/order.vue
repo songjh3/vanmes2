@@ -1,19 +1,14 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">前工序工单</h1>
-        <div class="page-desc">按前工序计划拆分生成，工单下可创建批次并打印批次标签。</div>
-      </div>
-      <div class="page-actions"><el-button type="primary" :icon="Plus" @click="openCreate">从计划拆分</el-button></div>
-    </div>
-
     <div class="filter-bar">
       <el-form :model="query" @submit.prevent="handleSearch">
         <el-form-item label="工单号"><el-input v-model="query.orderNo" clearable placeholder="搜索工单号" style="width: 165px" /></el-form-item>
         <el-form-item label="物料"><el-select v-model="query.materialId" clearable filterable style="width: 165px"><el-option v-for="m in materials" :key="m.id" :label="`${m.code} ${m.name}`" :value="m.id" /></el-select></el-form-item>
         <el-form-item label="状态"><el-select v-model="query.status" clearable style="width: 120px"><el-option v-for="s in ['待生产','生产中','已完成','已关闭']" :key="s" :label="s" :value="s" /></el-select></el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button type="primary" :icon="Plus" @click="openCreate">从计划拆分</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

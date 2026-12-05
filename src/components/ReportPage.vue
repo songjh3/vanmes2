@@ -1,16 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">{{ title }}</h1>
-        <div class="page-desc">{{ description }}</div>
-      </div>
-      <div class="page-actions">
-        <el-button :icon="Download" @click="exportData">导出 CSV</el-button>
-        <el-button v-if="createFields" type="primary" :icon="Plus" @click="openCreate">录入记录</el-button>
-      </div>
-    </div>
-
     <div class="notice-bar"><el-icon><InfoFilled /></el-icon><div>报表数据<b>来自扫码/业务操作记录</b>，不支持手工伪造；可按时间、工单/条码、物料组合查询并导出。</div></div>
 
     <div class="filter-bar">
@@ -25,6 +14,10 @@
         <el-form-item>
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
+
+          <span class="filter-btn-sep"></span>
+          <el-button :icon="Download" @click="exportData">导出 CSV</el-button>
+          <el-button v-if="createFields" type="primary" :icon="Plus" @click="openCreate">录入记录</el-button>
         </el-form-item>
       </el-form>
     </div>

@@ -1,13 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">{{ kind === 'equipment' ? '设备点检单' : '模具点检单' }}</h1>
-        <div class="page-desc">按点检项模板记录正常 / 异常，异常需填写描述并跟踪处理。</div>
-      </div>
-      <div class="page-actions"><el-button type="primary" :icon="Plus" @click="openCreate">新建点检单</el-button></div>
-    </div>
-
     <div class="metric-strip mb-3">
       <div class="metric"><div class="metric-label">点检单总数</div><div class="metric-value">{{ stats.total }}</div></div>
       <div class="metric"><div class="metric-label">正常</div><div class="metric-value">{{ stats.normal }}</div></div>
@@ -23,7 +15,10 @@
           </el-select>
         </el-form-item>
         <el-form-item label="结果"><el-select v-model="query.result" clearable style="width: 110px"><el-option label="正常" value="正常" /><el-option label="异常" value="异常" /></el-select></el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button type="primary" :icon="Plus" @click="openCreate">新建点检单</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

@@ -89,10 +89,33 @@ export async function all(resource: string, filters: Record<string, any> = {}): 
   return ok(rows.sort((a, b) => (b.id || 0) - (a.id || 0)))
 }
 
+/* 主数据编码自动生成：新增时无需录入，系统按「资源前缀 + 流水号」生成唯一编码 */
+const CODE_PREFIX: Record<string, string> = {
+  factory: 'F', workshop: 'W', line: 'L', station: 'S', material: 'M',
+  containerType: 'CT', container: 'CTR', samplingRule: 'SR',
+  equipment: 'EQ', mold: 'MD', sysDept: 'D', sysRole: 'R',
+  sysDict: 'DICT', inspectStandard: 'STD-', equipRule: 'ER', moldRule: 'MR',
+}
+
+function genAutoCode(resource: string): string {
+  const prefix = CODE_PREFIX[resource]
+  if (!prefix) return ''
+  let seq = nextId(resource)
+  let code = `${prefix}${String(seq).padStart(3, '0')}`
+  while (table(resource).some(r => String(r.code) === code)) {
+    seq++
+    code = `${prefix}${String(seq).padStart(3, '0')}`
+  }
+  return code
+}
+
 export async function create(resource: string, payload: Entity): Promise<ApiResult<Entity>> {
   await delay(150)
   if (resource === 'barcode' && table('barcode').some(b => b.barcode === payload.barcode)) return fail('条码已存在，必须唯一', 409)
-  return ok(insert(resource, payload), '新增成功')
+  const row = { ...payload }
+  if (CODE_PREFIX[resource] && !row.code) row.code = genAutoCode(resource)
+  if (row.code === '') delete row.code
+  return ok(insert(resource, row), '新增成功')
 }
 
 export async function updateById(resource: string, id: number | string, payload: Partial<Entity>): Promise<ApiResult<Entity>> {

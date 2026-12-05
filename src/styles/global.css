@@ -200,3 +200,20 @@ button, input, select, textarea { font-family: inherit; }
 .std-note strong { color: var(--steel-800); }
 .std-dialog .el-dialog__body { padding-top: 6px; }
 .std-dialog .el-divider__text { font-size: var(--fs-sm); color: var(--steel-700); font-weight: 600; }
+
+/* 归属路径列：工厂 › 车间 › 产线，叶子高亮 */
+.path-cell { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); color: var(--steel-600); white-space: nowrap; }
+.path-cell .path-sep { color: var(--steel-300); }
+.path-cell .path-leaf { color: var(--brand-700); font-weight: 600; }
+
+/* 查询栏：查询 / 重置与各业务操作按钮同一行 */
+.filter-btn-sep {
+  display: inline-block; flex: 0 0 auto; width: 1px; height: 20px;
+  margin: 0 6px; background: var(--steel-200); vertical-align: middle;
+}
+.filter-bar--actions > .el-form { overflow: visible; }
+.filter-bar--actions > .el-form > .el-form-item:last-child {
+  position: static; box-shadow: none; padding-left: 0;
+}
+/* 弹窗字段的数据来源提示 */
+.field-hint { font-size: 11px; line-height: 1.5; color: var(--steel-400); margin-top: 2px; }

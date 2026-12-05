@@ -1,13 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">{{ kind === 'equipment' ? '设备保养单' : '模具保养单' }}</h1>
-        <div class="page-desc">根据保养规则生成或手工创建，记录保养项、结果、保养人与时间。</div>
-      </div>
-      <div class="page-actions"><el-button type="primary" :icon="Plus" @click="genDialog = true">按规则生成保养单</el-button></div>
-    </div>
-
     <div class="notice-bar"><el-icon><InfoFilled /></el-icon><div>规则支持<b>按天</b>与<b>按次数</b>两种周期；生成保养单后自动顺延下次保养日期。</div></div>
 
     <div class="filter-bar">
@@ -19,7 +11,10 @@
           </el-select>
         </el-form-item>
         <el-form-item label="状态"><el-select v-model="query.status" clearable style="width: 120px"><el-option v-for="s in ['待保养','保养中','保养完成']" :key="s" :label="s" :value="s" /></el-select></el-form-item>
-        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
+          <span class="filter-btn-sep"></span>
+          <el-button type="primary" :icon="Plus" @click="genDialog = true">按规则生成保养单</el-button>
+        </el-form-item>
       </el-form>
     </div>
 

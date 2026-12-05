@@ -1,13 +1,11 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">角色管理</h1>
-        <div class="page-desc">角色 CRUD 与菜单权限分配，不同角色登录后看到的菜单不同。</div>
-      </div>
-      <div class="page-actions">
-        <el-button type="primary" :icon="Plus" @click="openCreate">新增角色</el-button>
-      </div>
+    <div class="filter-bar filter-bar--actions">
+      <el-form @submit.prevent>
+        <el-form-item class="filter-actions">
+          <el-button type="primary" :icon="Plus" @click="openCreate">新增角色</el-button>
+        </el-form-item>
+      </el-form>
     </div>
 
     <div class="notice-bar">
@@ -75,7 +73,7 @@
     <el-dialog v-model="dialog" :title="editing ? '编辑角色' : '新增角色'" width="480px" append-to-body>
       <el-form :model="form" label-width="90px">
         <el-form-item label="角色名称" required><el-input v-model="form.name" /></el-form-item>
-        <el-form-item label="角色编码" required><el-input v-model="form.code" /></el-form-item>
+        <el-form-item v-if="editing" label="角色编码"><el-input v-model="form.code" disabled /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" /></el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="form.status"><el-radio value="1">启用</el-radio><el-radio value="0">停用</el-radio></el-radio-group>
@@ -137,7 +135,9 @@ function openCreate() {
   dialog.value = true
 }
 async function saveRole() {
-  const res = editing.value ? await updateById('sysRole', form.id, { ...form }) : await create('sysRole', { ...form, menuIds: [] })
+  const payload: any = { ...form }
+  if (!editing.value) delete payload.code
+  const res = editing.value ? await updateById('sysRole', form.id, payload) : await create('sysRole', { ...payload, menuIds: [] })
   if (res.code === 200) { ElMessage.success('保存成功'); dialog.value = false; current.value = res.data; await load() }
   else ElMessage.error(res.message)
 }

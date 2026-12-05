@@ -86,9 +86,10 @@ try {
     desc: document.querySelector('.page-desc')?.textContent.trim() || '',
     menu: [...document.querySelectorAll('.el-menu-item')].map(e => e.textContent.trim()).find(t => t.includes('IPQC')) || '',
     totalText: document.querySelector('.table-toolbar-title small')?.textContent.trim() || '',
+    hasFilterBar: !!document.querySelector('.filter-bar'),
   }))
-  must(basic.title === '过程检验 IPQC', '页面标题为「过程检验 IPQC」', basic.title)
-  must(['首检', '末检', '抽检'].every(t => basic.desc.includes(t)), '副标题含三类检验类型', basic.desc)
+  must(!basic.title && !basic.desc, '页面 H1 标题与备注已移除', `title="${basic.title}" desc="${basic.desc}"`)
+  must(basic.hasFilterBar, '查询栏工具条存在（操作按钮与重置同行）')
   must(basic.menu.includes('过程检验 IPQC'), '侧栏菜单已改名', basic.menu)
   must(basic.totalText.includes('30'), '种子共 30 条 IPQC 任务', basic.totalText)
 

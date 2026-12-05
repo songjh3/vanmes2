@@ -1,14 +1,12 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">字典管理</h1>
-        <div class="page-desc">字典类型与字典项维护，供表单下拉选项使用。</div>
-      </div>
-      <div class="page-actions">
-        <el-button :icon="Plus" @click="openType">新增字典类型</el-button>
-        <el-button type="primary" :icon="Plus" @click="openItem">新增字典项</el-button>
-      </div>
+    <div class="filter-bar filter-bar--actions">
+      <el-form @submit.prevent>
+        <el-form-item class="filter-actions">
+          <el-button :icon="Plus" @click="openType">新增字典类型</el-button>
+          <el-button type="primary" :icon="Plus" @click="openItem">新增字典项</el-button>
+        </el-form-item>
+      </el-form>
     </div>
 
     <div class="dict-layout">
@@ -45,7 +43,7 @@
     <el-dialog v-model="typeDialog" :title="typeEditing ? '编辑字典类型' : '新增字典类型'" width="440px" append-to-body>
       <el-form :model="typeForm" label-width="90px">
         <el-form-item label="类型名称"><el-input v-model="typeForm.name" /></el-form-item>
-        <el-form-item label="类型编码"><el-input v-model="typeForm.code" /></el-form-item>
+        <el-form-item v-if="typeEditing" label="类型编码"><el-input v-model="typeForm.code" disabled /></el-form-item>
         <el-form-item label="备注"><el-input v-model="typeForm.remark" type="textarea" :rows="2" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="typeDialog = false">取消</el-button><el-button type="primary" @click="saveType">保存</el-button></template>
@@ -99,7 +97,9 @@ watch(current, loadItems, { immediate: true })
 
 function openType() { typeEditing.value = false; Object.assign(typeForm, { name: '', code: '', remark: '', id: undefined }); typeDialog.value = true }
 async function saveType() {
-  const res = typeEditing.value ? await updateById('sysDict', typeForm.id, { ...typeForm }) : await create('sysDict', { ...typeForm, status: '1' })
+  const payload: any = { ...typeForm }
+  if (!typeEditing.value) delete payload.code
+  const res = typeEditing.value ? await updateById('sysDict', typeForm.id, payload) : await create('sysDict', { ...payload, status: '1' })
   if (res.code === 200) { ElMessage.success('保存成功'); typeDialog.value = false; await load() }
 }
 function openItem(row?: Entity) {

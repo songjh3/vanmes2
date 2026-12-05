@@ -1,17 +1,9 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">检验标准</h1>
-        <div class="page-desc">Inspection Standard · 主子表维护，一个标准可配置多个检验项目（定性 / 定量）</div>
-      </div>
-      <div class="page-actions">
-        <el-button type="primary" :icon="Plus" @click="openDialog()">新建检验标准</el-button>
-      </div>
-    </div>
-
     <div class="std-toolbar">
       <el-input v-model="keyword" placeholder="输入关键字搜索" clearable :prefix-icon="Search" style="width: 280px" />
+      <el-button @click="keyword = ''">重置</el-button>
+      <el-button type="primary" :icon="Plus" @click="openDialog()">新建检验标准</el-button>
       <span class="std-count">共 {{ filtered.length }} 条记录 · 检验项目支持定性 / 定量配置</span>
     </div>
 
@@ -55,8 +47,8 @@
       <el-form :model="form" label-width="90px" size="small">
         <el-row :gutter="12">
           <el-col :span="8">
-            <el-form-item label="标准编号" required>
-              <el-input v-model="form.code" :disabled="readonly || !!editingId" placeholder="STD-001" />
+            <el-form-item v-if="editingId || readonly" label="标准编号">
+              <el-input v-model="form.code" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -194,13 +186,6 @@ function materialName(id: any) {
   return m ? m.name : '—'
 }
 
-const nextCode = computed(() => {
-  const nums = rows.value
-    .map(r => Number(String(r.code || '').replace(/\D/g, '')))
-    .filter(n => Number.isFinite(n))
-  return `STD-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`
-})
-
 async function load() {
   loading.value = true
   const [s, m] = await Promise.all([all('inspectStandard'), all('material')])
@@ -229,7 +214,7 @@ function openDialog(row?: any, ro = false) {
     items.value = JSON.parse(JSON.stringify(row.itemList || []))
   } else {
     Object.assign(form, {
-      code: nextCode.value, name: '', materialId: null,
+      code: '', name: '', materialId: null,
       type: '来料', version: 'V1.0', status: '生效',
     })
     items.value = [
@@ -252,11 +237,9 @@ function onTypeChange(row: any) {
 }
 
 async function submit() {
-  if (!form.code.trim()) return ElMessage.warning('请填写标准编号')
   if (!form.name.trim()) return ElMessage.warning('请填写标准名称')
   if (form.materialId === null || form.materialId === '') return ElMessage.warning('请选择适用物料')
   if (!items.value.length) return ElMessage.warning('请至少添加一个检验项目')
-  if (!editingId.value && rows.value.some(r => r.code === form.code.trim())) return ElMessage.warning('标准编号已存在，请更换')
 
   const list: any[] = []
   for (let i = 0; i < items.value.length; i++) {
@@ -276,11 +259,12 @@ async function submit() {
     }
   }
 
-  const payload = {
-    code: form.code.trim(), name: form.name.trim(), materialId: form.materialId,
+  const payload: any = {
+    name: form.name.trim(), materialId: form.materialId,
     type: form.type, version: form.version || 'V1.0', status: form.status,
     items: list.length, itemList: list,
   }
+  if (editingId.value) payload.code = form.code.trim()
   const res = editingId.value
     ? await updateById('inspectStandard', editingId.value, payload)
     : await create('inspectStandard', payload as any)
