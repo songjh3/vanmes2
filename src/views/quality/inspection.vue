@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h1 class="page-title">检验单据</h1>
-        <div class="page-desc">首检 / 抽检 / 末检，关联工单或批次；抽样数由规则自动计算，判定自动给出结果。</div>
+        <div class="page-desc">生产过程检验（首检 / 末检 / 抽检）：关联工单或批次，抽样数由规则自动计算，判定自动给出结果。</div>
       </div>
       <div class="page-actions"><el-button type="primary" :icon="Plus" @click="openCreate">新建检验单</el-button></div>
     </div>
@@ -18,7 +18,7 @@
     <div class="filter-bar">
       <el-form :model="query" @submit.prevent="handleSearch">
         <el-form-item label="检验单号"><el-input v-model="query.inspectNo" clearable placeholder="搜索单号" style="width: 165px" /></el-form-item>
-        <el-form-item label="类型"><el-select v-model="query.type" clearable style="width: 110px"><el-option v-for="t in ['首检','抽检','末检']" :key="t" :label="t" :value="t" /></el-select></el-form-item>
+        <el-form-item label="检验类型"><el-select v-model="query.type" clearable style="width: 110px"><el-option v-for="t in INSPECT_TYPES" :key="t" :label="t" :value="t" /></el-select></el-form-item>
         <el-form-item label="物料"><el-select v-model="query.materialId" clearable filterable style="width: 165px"><el-option v-for="m in materials" :key="m.id" :label="`${m.code} ${m.name}`" :value="m.id" /></el-select></el-form-item>
         <el-form-item label="状态"><el-select v-model="query.status" clearable style="width: 115px"><el-option v-for="s in ['待检验','检验中','合格','不合格','已关闭']" :key="s" :label="s" :value="s" /></el-select></el-form-item>
         <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></el-form-item>
@@ -26,11 +26,17 @@
     </div>
 
     <div class="table-panel">
-      <div class="table-toolbar"><div class="table-toolbar-title">检验单据 <small>共 {{ total }} 单</small></div></div>
+      <div class="table-toolbar">
+        <div class="table-toolbar-title">检验单据 <small>共 {{ total }} 单</small></div>
+        <div class="type-legend">
+          <span>检验类型分布</span>
+          <el-tag v-for="t in INSPECT_TYPES" :key="t" size="small" effect="light" :type="typeTagType(t)">{{ t }} {{ typeCounts[t] || 0 }}</el-tag>
+        </div>
+      </div>
       <el-table :data="rows" v-loading="loading" stripe border style="width: 100%">
         <el-table-column type="index" label="#" width="46" align="center" />
         <el-table-column prop="inspectNo" label="检验单号" width="165"><template #default="{ row }"><span class="text-mono">{{ row.inspectNo }}</span></template></el-table-column>
-        <el-table-column prop="type" label="类型" width="80"><template #default="{ row }"><el-tag size="small" effect="plain" :type="row.type === '首检' ? 'warning' : row.type === '末检' ? 'info' : 'primary'">{{ row.type }}</el-tag></template></el-table-column>
+        <el-table-column prop="type" label="检验类型" width="100" align="center"><template #default="{ row }"><el-tag size="small" effect="light" :type="typeTagType(row.type)">{{ row.type }}</el-tag></template></el-table-column>
         <el-table-column label="关联单据" width="165"><template #default="{ row }"><span class="text-mono" style="font-size: 11px">{{ row.refNo }}</span><div class="text-muted" style="font-size: 10px">{{ row.refType }}</div></template></el-table-column>
         <el-table-column label="物料" min-width="165"><template #default="{ row }">{{ materialText(row.materialId) }}</template></el-table-column>
         <el-table-column label="抽样规则" width="145"><template #default="{ row }">{{ ruleName(row.samplingRuleId) }}</template></el-table-column>
@@ -51,7 +57,8 @@
     <!-- 新建 -->
     <el-dialog v-model="createDialog" title="新建检验单" width="580px" append-to-body>
       <el-form :model="createForm" label-width="100px">
-        <el-form-item label="检验类型"><el-radio-group v-model="createForm.type"><el-radio value="首检">首检</el-radio><el-radio value="抽检">抽检</el-radio><el-radio value="末检">末检</el-radio></el-radio-group></el-form-item>
+        <el-form-item label="检验类型"><el-radio-group v-model="createForm.type"><el-radio v-for="t in INSPECT_TYPES" :key="t" :value="t">{{ t }}</el-radio></el-radio-group></el-form-item>
+        <el-form-item label="类型说明"><div class="type-hint">首检：开线 / 首件确认　·　末检：批次收尾确认　·　抽检：生产过程随机抽检</div></el-form-item>
         <el-form-item label="关联类型">
           <el-select v-model="createForm.refType" style="width: 100%" @change="createForm.refId = ''">
             <el-option label="生产工单" value="生产工单" /><el-option label="前工序批次" value="前工序批次" />
@@ -73,7 +80,7 @@
     </el-dialog>
 
     <!-- 判定 -->
-    <el-dialog v-model="judgeDialog" title="检验判定" width="480px" append-to-body>
+    <el-dialog v-model="judgeDialog" :title="`检验判定 · ${judging?.type || ''}`" width="480px" append-to-body>
       <div v-if="judging" class="judge-info">
         <div><span>抽样数</span><strong class="mono">{{ judging.sampleQty }}</strong></div>
         <div><span>合格判定数</span><strong class="mono">{{ ruleOf(judging.samplingRuleId)?.acceptNum }}</strong></div>
@@ -93,7 +100,7 @@
       <template v-if="detail">
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item label="检验单号">{{ detail.inspectNo }}</el-descriptions-item>
-          <el-descriptions-item label="类型">{{ detail.type }}</el-descriptions-item>
+          <el-descriptions-item label="检验类型"><el-tag size="small" effect="light" :type="typeTagType(detail.type)">{{ detail.type }}</el-tag></el-descriptions-item>
           <el-descriptions-item label="关联单据">{{ detail.refNo }}</el-descriptions-item>
           <el-descriptions-item label="物料">{{ materialText(detail.materialId) }}</el-descriptions-item>
           <el-descriptions-item label="抽样数">{{ detail.sampleQty }}</el-descriptions-item>
@@ -109,6 +116,7 @@
           <el-table-column prop="result" label="结果" width="80"><template #default="{ row }"><StatusTag :value="row.result === 'PASS' ? '合格' : '不合格'" /></template></el-table-column>
         </el-table>
       </template>
+      <template #footer><el-button @click="detailDialog = false">关闭</el-button></template>
     </el-dialog>
   </div>
 </template>
@@ -123,6 +131,10 @@ import { list, all, createInspection, judgeInspection } from '@/api'
 import { findById, refLabel, param, table } from '@/mock/db'
 import type { Entity } from '@/types'
 
+/* 过程检验 IPQC 的三类检验类型（顺序与配色对齐 QMS 参考页） */
+const INSPECT_TYPES = ['首检', '末检', '抽检'] as const
+const typeTagType = (t: string): 'danger' | 'warning' | 'primary' => t === '首检' ? 'danger' : t === '末检' ? 'warning' : 'primary'
+
 const route = useRoute()
 const rows = ref<Entity[]>([]); const total = ref(0); const loading = ref(false)
 const materials = ref<Entity[]>([]); const rules = ref<Entity[]>([])
@@ -130,6 +142,7 @@ const orders = ref<Entity[]>([]); const batches = ref<Entity[]>([])
 const createDialog = ref(false); const judgeDialog = ref(false); const detailDialog = ref(false)
 const judging = ref<Entity | null>(null); const detail = ref<Entity | null>(null); const items = ref<Entity[]>([])
 const stats = reactive({ total: 0, wait: 0, pass: 0, fail: 0 })
+const typeCounts = reactive<Record<string, number>>({ 首检: 0, 末检: 0, 抽检: 0 })
 const query = reactive({ page: 1, pageSize: 10, inspectNo: '', type: '', materialId: '', status: '' })
 const createForm = reactive<any>({ type: '抽检', refType: '生产工单', refId: '', samplingRuleId: Number(param('DEFAULT_SAMPLING_RULE', '1')) || 1 })
 const judgeForm = reactive({ passQty: 0, failQty: 0, inspector: '李英' })
@@ -149,6 +162,7 @@ async function load() {
     stats.wait = a.data.filter(o => ['待检验', '检验中'].includes(o.status)).length
     stats.pass = a.data.filter(o => o.status === '合格').length
     stats.fail = a.data.filter(o => o.status === '不合格').length
+    for (const t of INSPECT_TYPES) typeCounts[t] = a.data.filter(o => o.type === t).length
   } finally { loading.value = false }
 }
 function handleSearch() { query.page = 1; load() }
@@ -190,4 +204,7 @@ onMounted(async () => {
 .judge-info div { background: var(--steel-50); border: 1px solid var(--steel-100); padding: 9px 11px; border-radius: var(--r-sm); }
 .judge-info span { display: block; font-size: 10px; color: var(--steel-500); }
 .judge-info strong { display: block; font-size: 17px; margin-top: 3px; }
+.type-legend { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; white-space: nowrap; }
+.type-legend > span { font-size: var(--fs-xs); color: var(--steel-500); margin-right: 2px; }
+.type-hint { font-size: var(--fs-xs); color: var(--steel-500); line-height: 1.55; }
 </style>
