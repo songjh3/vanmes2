@@ -47,7 +47,7 @@ const hasTreeTable = await page.evaluate(() => {
 })
 check('部门管理：树形表格存在（有展开图标）', hasTreeTable)
 
-// 2. Check tree structure (万和电气制造中心 should have children)
+// 2. Check tree structure (root node should have children)
 const treeStructure = await page.evaluate(() => {
   const rows = document.querySelectorAll('.el-table__row')
   const firstRow = rows[0]
@@ -57,7 +57,7 @@ const treeStructure = await page.evaluate(() => {
   const expandIcon = firstRow.querySelector('.el-table__expand-icon')
   return { hasChildren: !!expandIcon, name }
 })
-check('部门管理：根节点「万和电气制造中心」有展开图标', treeStructure.hasChildren, treeStructure.name)
+check('部门管理：根节点有展开图标', treeStructure.hasChildren, treeStructure.name)
 
 // 3. Expand root node and check children
 if (treeStructure.hasChildren) {
