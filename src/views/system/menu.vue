@@ -42,7 +42,7 @@
       <el-table-column prop="component" label="组件路径" min-width="160" show-overflow-tooltip />
       <el-table-column prop="icon" label="图标" width="100" align="center" />
       <el-table-column prop="permission" label="权限标识" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="order" label="排序" width="100" align="center">
+      <el-table-column prop="order" label="排序" width="120" align="center">
         <template #default="{ row }">
           <el-input-number v-model="row.order" controls-position="right" :min="0" size="small" style="width: 80px" />
         </template>
@@ -146,7 +146,7 @@ const loading = ref(false)
 const saving = ref(false)
 const menuTree = ref<any[]>([])
 const menuOptions = ref<any[]>([])
-const isExpandAll = ref(true)
+const isExpandAll = ref(false)
 const refreshTable = ref(true)
 const dialogOpen = ref(false)
 const dialogTitle = ref('')
