@@ -255,7 +255,7 @@ export async function generateBarcodes(orderId: number, count: number): Promise<
 }
 
 export async function scanBarcode(payload: {
-  barcode: string; opType: '上线' | '过站' | '下线'; operator: string; lineId: number; stationId: number;
+  barcode: string; opType: '上线' | '过站' | '下线'; operator: string; lineId: number; stationId?: number;
   containerTypeId?: number; qty?: number;
 }): Promise<ApiResult<Entity>> {
   await delay(180)
@@ -264,6 +264,7 @@ export async function scanBarcode(payload: {
   if (payload.opType === '上线' && bc.status === '已上线') return fail('该条码已上线，不可重复上线', 409)
   if (payload.opType === '下线' && bc.status !== '已上线') return fail('该条码未上线，无法下线', 409)
   if (payload.opType === '过站' && bc.status !== '已上线') return fail('该条码未上线，无法过站', 409)
+  if (payload.opType === '过站' && !payload.stationId) return fail('过站扫码必须选择工站', 400)
 
   // 容器超量校验（控制参数生效）
   if (payload.opType === '上线' && payload.containerTypeId && payload.qty) {
@@ -278,7 +279,7 @@ export async function scanBarcode(payload: {
   const record = insert('scanRecord', {
     barcode: bc.barcode, orderId: bc.orderId, orderNo: bc.orderNo, materialId: bc.materialId,
     opType: payload.opType, operator: payload.operator, opTime: now,
-    lineId: payload.lineId, stationId: payload.stationId,
+    lineId: payload.lineId, stationId: payload.stationId || '',
     containerTypeId: payload.containerTypeId || '', qty: payload.qty || 1,
   })
   // 上线 → 已上线；下线 → 已下线；过站保持已上线

@@ -71,6 +71,9 @@ try {
     return '三类型按钮齐全'
   })
   await check('切换产线后工站下拉只含本产线工站', async () => {
+    // 切到过站模式以显示工站选择
+    await page.evaluate(() => { const radios = [...document.querySelectorAll('.el-radio-button')]; const pass = radios.find(r => r.textContent.includes('过站')); pass?.click() })
+    await sleep(400)
     const lineSelects = await page.$$('.scan-grid .el-select')
     await lineSelects[0].click(); await sleep(400)
     await page.evaluate(() => {

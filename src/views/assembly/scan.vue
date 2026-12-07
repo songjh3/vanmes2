@@ -31,7 +31,7 @@
 
           <div class="scan-grid">
             <el-form-item label="产线"><el-select v-model="form.lineId" style="width: 100%" @change="onLineChange"><el-option v-for="l in lines" :key="l.id" :label="l.name" :value="l.id" /></el-select></el-form-item>
-            <el-form-item label="工站"><el-select v-model="form.stationId" style="width: 100%" @change="onStationChange"><el-option v-for="s in stationOptions" :key="s.id" :label="s.name" :value="s.id" /></el-select></el-form-item>
+            <el-form-item v-if="form.opType === '过站'" label="工站" required><el-select v-model="form.stationId" style="width: 100%" @change="onStationChange"><el-option v-for="s in stationOptions" :key="s.id" :label="s.name" :value="s.id" /></el-select></el-form-item>
             <el-form-item label="操作人"><el-select v-model="form.operator" filterable allow-create style="width: 100%"><el-option v-for="o in operators" :key="o" :label="o" :value="o" /></el-select></el-form-item>
             <el-form-item label="容器类型">
               <el-select v-model="form.containerTypeId" clearable style="width: 100%" placeholder="可选">
@@ -114,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Ticket, Crop, Upload, Download, Switch, InfoFilled, Connection } from '@element-plus/icons-vue'
 import { all, scanBarcode, createKeyPartScan } from '@/api'
@@ -148,6 +148,9 @@ function onLineChange() {
 function onStationChange() { /* 工站切换时刷新关键件提示 */ }
 function opTagType(op: string) { return op === '上线' ? 'primary' : op === '过站' ? 'warning' : 'success' }
 
+// 切换到上线/下线时清空工站，避免残留触发关键件绑定
+watch(() => form.opType, (op) => { if (op !== '过站') form.stationId = '' })
+
 const keyDialog = ref(false)
 const keyRows = ref<any[]>([])
 const lastScan = ref<Entity | null>(null)
@@ -165,11 +168,12 @@ async function loadRecords() {
 
 async function submitScan() {
   if (!form.barcode.trim()) { ElMessage.warning('请扫描或输入条码'); return }
+  if (form.opType === '过站' && !form.stationId) { ElMessage.warning('过站扫码请选择工站'); return }
   scanning.value = true
   try {
     const res = await scanBarcode({
       barcode: form.barcode, opType: form.opType, operator: form.operator,
-      lineId: form.lineId, stationId: form.stationId,
+      lineId: form.lineId, stationId: form.opType === '过站' ? form.stationId : undefined,
       containerTypeId: form.containerTypeId || undefined,
       qty: form.qty,
     })
