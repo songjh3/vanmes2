@@ -1,4 +1,4 @@
-import { getDB, table, findById, insert, update, remove, persist, nextId, param, setParam } from '@/mock/db'
+import { getDB, table, findById, insert, update, remove, persist, nextId, param, setParam, refLabel } from '@/mock/db'
 import type { ApiResult, PageQuery, PageResult, Entity } from '@/types'
 
 const delay = (ms = 120) => new Promise<void>(r => setTimeout(r, ms))
@@ -285,6 +285,35 @@ export async function scanBarcode(payload: {
   // 上线 → 已上线；下线 → 已下线；过站保持已上线
   update('barcode', bc.id, { status: payload.opType === '上线' ? '已上线' : payload.opType === '下线' ? '已下线' : bc.status })
   return ok(record, payload.opType === '上线' ? '上线扫码成功' : payload.opType === '过站' ? '过站扫码成功' : '下线扫码成功')
+}
+
+/** 下线装箱绑定：将一组下线 SN 绑定到容器编码 */
+export async function bindContainerOffline(payload: {
+  containerCode: string; containerTypeId?: number; sns: string[]; operator: string;
+}): Promise<ApiResult<Entity>> {
+  await delay(200)
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  const container = table('container').find(c => c.code === payload.containerCode.trim())
+  if (!container) return fail(`容器编码「${payload.containerCode}」不存在，请核对`, 404)
+  if (container.status !== '1') return fail('该容器已停用，不可绑定', 409)
+  if (payload.containerTypeId && Number(container.typeId) !== Number(payload.containerTypeId)) {
+    return fail(`容器类型不匹配：容器为「${refLabel('containerType', container.typeId)}」，所选类型为「${refLabel('containerType', payload.containerTypeId)}」`, 409)
+  }
+  const bound: Entity[] = []
+  for (const sn of payload.sns) {
+    const bc = table('barcode').find(b => b.barcode === sn.trim())
+    if (!bc) { bound.push({ barcode: sn, bound: false, reason: '条码不存在' } as any); continue }
+    if (bc.status !== '已下线') { bound.push({ barcode: sn, bound: false, reason: `条码状态为「${bc.status}」，非已下线` } as any); continue }
+    insert('containerBind', {
+      containerId: container.id, containerCode: container.code,
+      barcode: sn, orderId: bc.orderId, orderNo: bc.orderNo, materialId: bc.materialId,
+      operator: payload.operator, bindTime: now, status: '已绑定',
+    })
+    bound.push({ barcode: sn, bound: true, reason: '' } as any)
+  }
+  const failCount = bound.filter(b => !(b as any).bound).length
+  if (failCount > 0) return fail(`${failCount} 个 SN 绑定失败`, 409)
+  return ok({ containerCode: container.code, count: bound.length }, `容器 ${container.code} 已绑定 ${bound.length} 个下线 SN`)
 }
 
 /* ---------------- 总装不良记录 / 不良维修 ---------------- */

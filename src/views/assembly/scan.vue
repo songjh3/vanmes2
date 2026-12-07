@@ -33,12 +33,12 @@
             <el-form-item label="产线"><el-select v-model="form.lineId" style="width: 100%" @change="onLineChange"><el-option v-for="l in lines" :key="l.id" :label="l.name" :value="l.id" /></el-select></el-form-item>
             <el-form-item v-if="form.opType === '过站'" label="工站" required><el-select v-model="form.stationId" style="width: 100%" @change="onStationChange"><el-option v-for="s in stationOptions" :key="s.id" :label="s.name" :value="s.id" /></el-select></el-form-item>
             <el-form-item label="操作人"><el-select v-model="form.operator" filterable allow-create style="width: 100%"><el-option v-for="o in operators" :key="o" :label="o" :value="o" /></el-select></el-form-item>
-            <el-form-item label="容器类型">
+            <el-form-item v-if="form.opType === '下线'" label="容器类型">
               <el-select v-model="form.containerTypeId" clearable style="width: 100%" placeholder="可选">
                 <el-option v-for="c in containerTypes" :key="c.id" :label="c.name" :value="c.id" />
               </el-select>
             </el-form-item>
-            <el-form-item label="装箱数量">
+            <el-form-item v-if="form.opType === '下线'" label="装箱数量">
               <el-input-number v-model="form.qty" :min="1" :controls="false" style="width: 100%" />
             </el-form-item>
           </div>
@@ -110,14 +110,39 @@
         <el-button type="primary" @click="confirmKeyBinding">确认绑定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 下线装箱：每满 N 个弹窗扫描容器编码绑定 -->
+    <el-dialog v-model="containerDialog" title="容器编码绑定" width="520px" append-to-body :close-on-click-modal="false">
+      <div class="notice-bar">
+        <el-icon><Box /></el-icon>
+        <div>
+          已下线 <b>{{ offlinePending.length }}</b> 个 SN，请扫描容器编码完成装箱绑定。
+          <span v-if="form.containerTypeId">容器类型：{{ refLabel('containerType', form.containerTypeId) }}</span>
+        </div>
+      </div>
+      <el-table :data="offlinePending" border size="small" style="width: 100%; margin-top: 10px">
+        <el-table-column type="index" label="#" width="46" align="center" />
+        <el-table-column prop="barcode" label="SN 条码" min-width="200">
+          <template #default="{ row }"><span class="mono" style="font-size: 10.5px">{{ row.barcode }}</span></template>
+        </el-table-column>
+        <el-table-column prop="operator" label="操作人" width="80" />
+      </el-table>
+      <el-form-item label="容器编码" class="container-code-input" style="margin-top: 14px">
+        <el-input v-model="containerCode" size="large" placeholder="扫描或输入容器编码，回车确认绑定" :prefix-icon="Box" @keyup.enter="confirmContainerBind" />
+      </el-form-item>
+      <template #footer>
+        <el-button @click="skipContainerBind">暂不绑定</el-button>
+        <el-button type="primary" @click="confirmContainerBind">确认绑定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Ticket, Crop, Upload, Download, Switch, InfoFilled, Connection } from '@element-plus/icons-vue'
-import { all, scanBarcode, createKeyPartScan } from '@/api'
+import { Ticket, Crop, Upload, Download, Switch, InfoFilled, Connection, Box } from '@element-plus/icons-vue'
+import { all, scanBarcode, createKeyPartScan, bindContainerOffline } from '@/api'
 import { hasPerm } from '@/utils/perm'
 import { refLabel, param, table } from '@/mock/db'
 import type { Entity } from '@/types'
@@ -186,6 +211,9 @@ async function submitScan() {
     form.barcode = ''
     loadRecords()
 
+    // 下线装箱：每满 N 个弹窗扫描容器编码绑定
+    checkOfflineBatch(rec)
+
     // 上线且工站工序 + 主物料命中关键件配置 → 弹出关键件绑定窗口
     const configs = form.opType === '上线'
       ? keyPartConfigs.value.filter(c => c.status === '1' && c.processType === stationProcess.value && Number(c.mainMaterialId) === Number(rec.materialId))
@@ -231,11 +259,58 @@ function skipKeyBinding() {
   ElMessage.warning('已跳过关键件绑定，该 SN 未写入关键件绑定记录')
 }
 
+/* 下线装箱：每满 N 个弹窗扫描容器编码绑定 */
+const containerDialog = ref(false)
+const containerCode = ref('')
+const offlinePending = ref<Entity[]>([])
+const offlineBatchThreshold = ref(0)
+let offlineCount = 0
+
+function checkOfflineBatch(rec: Entity) {
+  if (form.opType !== '下线') return
+  const threshold = Number(offlineBatchThreshold.value) || 0
+  if (threshold <= 0) return
+  offlineCount++
+  offlinePending.value.push(rec)
+  if (offlineCount >= threshold) {
+    containerDialog.value = true
+    containerCode.value = ''
+  }
+}
+
+async function confirmContainerBind() {
+  if (!containerCode.value.trim()) { ElMessage.warning('请扫描或输入容器编码'); return }
+  const res = await bindContainerOffline({
+    containerCode: containerCode.value.trim(),
+    containerTypeId: form.containerTypeId || undefined,
+    sns: offlinePending.value.map(r => r.barcode),
+    operator: form.operator,
+  })
+  if (res.code !== 200) { ElMessage.error(res.message); return }
+  const count = offlinePending.value.length
+  containerDialog.value = false
+  offlinePending.value = []
+  offlineCount = 0
+  lastResult.value = {
+    ok: true, title: '容器绑定成功',
+    message: `容器 ${containerCode.value} 已绑定 ${count} 个下线 SN`,
+  }
+  ElMessage.success(`已绑定 ${count} 个 SN 到容器 ${containerCode.value}`)
+}
+
+function skipContainerBind() {
+  containerDialog.value = false
+  offlinePending.value = []
+  offlineCount = 0
+  ElMessage.warning('已跳过容器绑定，下线 SN 未关联容器')
+}
+
 onMounted(async () => {
   const [l, s, c, k] = await Promise.all([all('line'), all('station'), all('containerType'), all('keyPartConfig')])
   lines.value = l.data.filter(x => x.status === '1'); stations.value = s.data
   containerTypes.value = c.data; keyPartConfigs.value = k.data
   overflowCheck.value = param('OVERFLOW_CHECK', '1')
+  offlineBatchThreshold.value = Number(param('OFFLINE_CONTAINER_BATCH', '0')) || 0
   const first = stationOptions.value[0]
   if (first) form.stationId = first.id
   if (unusedBarcode.value) sampleBarcode.value = unusedBarcode.value.barcode
@@ -268,5 +343,7 @@ onMounted(async () => {
 .result-box strong { display: block; }
 .result-box p { margin: 2px 0 0; font-size: 11px; opacity: 0.85; line-height: 1.5; }
 .record-panel :deep(.el-table__header-wrapper th) { font-size: 11px; }
+.container-code-input :deep(.el-input__wrapper) { box-shadow: none; border: 1px solid var(--steel-300); border-radius: var(--r-sm); padding: 10px 12px; background: var(--steel-50); }
+.container-code-input :deep(.el-input__wrapper.is-focus) { background: #fff; border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--brand-100); }
 @media (max-width: 1000px) { .scan-layout { grid-template-columns: 1fr; } }
 </style>

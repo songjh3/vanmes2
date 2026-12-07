@@ -166,6 +166,8 @@ function load(): DBShape {
         })
         parsed.material = localMats
         if (localCap.length) parsed.capacity = localCap
+        // 版本迁移：补齐「容器绑定」表（下线装箱绑定记录）
+        if (!Array.isArray(parsed.containerBind)) parsed.containerBind = []
         return parsed
       }
     }

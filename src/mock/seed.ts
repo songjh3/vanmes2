@@ -905,6 +905,7 @@ export function createSeedData(): DBShape {
     { id: 3, key: 'DEFAULT_PRINT_COPIES', name: '默认打印份数', value: '2', remark: '打印预览默认份数' },
     { id: 4, key: 'DEFAULT_SAMPLING_RULE', name: '默认抽样规则', value: '1', remark: '检验单默认抽样规则 ID' },
     { id: 5, key: 'SYSTEM_NAME', name: '系统名称', value: 'MES 制造执行系统', remark: '顶部显示名称' },
+    { id: 6, key: 'OFFLINE_CONTAINER_BATCH', name: '下线装箱弹窗阈值', value: '0', remark: '下线扫码每满 N 个弹窗扫描容器编码绑定；0=不弹窗' },
   ]
 
   db.syncLog = []
@@ -919,6 +920,8 @@ export function createSeedData(): DBShape {
       syncTime: d(-6 + Math.floor(i / 2), 9 + (i % 8)),
     })
   }
+
+  db.containerBind = []
 
   return db
 }
