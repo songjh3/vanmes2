@@ -69,7 +69,7 @@
     </div>
 
     <!-- 字典类型弹窗 -->
-    <el-dialog v-model="typeDialog" :title="typeEditing ? '编辑字典类型' : '新增字典类型'" width="440px" append-to-body :close-on-click-modal="false">
+    <el-dialog v-model="typeDialog" :title="typeEditing ? '编辑字典类型' : '新增字典类型'" width="660px" append-to-body :close-on-click-modal="false">
       <el-form :model="typeForm" label-width="90px">
         <el-form-item label="类型名称"><el-input v-model="typeForm.name" placeholder="请输入字典类型名称" /></el-form-item>
         <el-form-item v-if="typeEditing" label="类型编码"><el-input v-model="typeForm.code" disabled /></el-form-item>
@@ -79,7 +79,7 @@
     </el-dialog>
 
     <!-- 字典项弹窗 -->
-    <el-dialog v-model="itemDialog" :title="itemEditing ? '编辑字典项' : '新增字典项'" width="440px" append-to-body :close-on-click-modal="false">
+    <el-dialog v-model="itemDialog" :title="itemEditing ? '编辑字典项' : '新增字典项'" width="660px" append-to-body :close-on-click-modal="false">
       <el-form :model="itemForm" label-width="90px">
         <el-form-item label="字典类型">
           <el-select v-model="itemForm.dictId" style="width: 100%" placeholder="请选择字典类型">
@@ -181,7 +181,7 @@ onMounted(loadTypes)
 </script>
 
 <style scoped>
-.dict-layout { display: grid; grid-template-columns: 340px 1fr; gap: 14px; align-items: start; }
+.dict-layout { display: grid; grid-template-columns: 600px 1fr; gap: 10px; align-items: start; }
 .dict-left { background: #fff; border: 1px solid var(--steel-200); border-radius: var(--r-md); overflow: hidden; }
 .dict-left .filter-bar { padding: 10px 12px; border-bottom: 1px solid var(--steel-100); }
 .dict-right { background: #fff; border: 1px solid var(--steel-200); border-radius: var(--r-md); overflow: hidden; }
