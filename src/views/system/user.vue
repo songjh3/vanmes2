@@ -1,23 +1,42 @@
 <template>
-  <CrudPage :config="userConfig" :key="cfgKey">
-    <template #cell-roleIds="{ value }">
-      <el-tag v-for="rid in value || []" :key="rid" size="small" effect="plain" class="role-tag">
-        {{ roleName(rid) }}
-      </el-tag>
-      <span v-if="!value?.length" class="text-muted">—</span>
-    </template>
-    <template #cell-password="{ value }"><span class="text-muted">••••••</span></template>
-    <template #cell-dataPermissions="{ value }">
-      <el-tag size="small" effect="plain" :type="permTotal(value) ? 'success' : 'info'">
-        {{ permTotal(value) }} 项已授权
-      </el-tag>
-    </template>
-    <template #row-actions="{ row }">
-      <el-button link type="primary" size="small" @click="openRoles(row)">分配角色</el-button>
-      <el-button link type="warning" size="small" @click="resetPwd(row)">重置密码</el-button>
-      <el-button link type="success" size="small" @click="openPerm(row)">数据权限</el-button>
-    </template>
-  </CrudPage>
+  <div class="tree-sidebar-wrap">
+    <div class="dept-tree-panel">
+      <div class="dept-tree-head">
+        <strong>组织机构</strong>
+        <el-input v-model="deptSearch" size="small" clearable placeholder="搜索部门" :prefix-icon="Search" style="width: 140px" />
+      </div>
+      <el-tree
+        ref="deptTreeRef"
+        :data="deptTreeData"
+        :props="{ label: 'name', children: 'children' }"
+        node-key="id"
+        :default-expand-all="true"
+        highlight-current
+        @node-click="handleDeptClick"
+      />
+    </div>
+    <div class="tree-sidebar-content">
+      <CrudPage ref="crudRef" :config="userConfig" :key="cfgKey">
+        <template #cell-roleIds="{ value }">
+          <el-tag v-for="rid in value || []" :key="rid" size="small" effect="plain" class="role-tag">
+            {{ roleName(rid) }}
+          </el-tag>
+          <span v-if="!value?.length" class="text-muted">—</span>
+        </template>
+        <template #cell-password="{ value }"><span class="text-muted">••••••</span></template>
+        <template #cell-dataPermissions="{ value }">
+          <el-tag size="small" effect="plain" :type="permTotal(value) ? 'success' : 'info'">
+            {{ permTotal(value) }} 项已授权
+          </el-tag>
+        </template>
+        <template #row-actions="{ row }">
+          <el-button link type="primary" size="small" @click="openRoles(row)">分配角色</el-button>
+          <el-button link type="warning" size="small" @click="resetPwd(row)">重置密码</el-button>
+          <el-button link type="success" size="small" @click="openPerm(row)">数据权限</el-button>
+        </template>
+      </CrudPage>
+    </div>
+  </div>
 
   <el-dialog v-model="roleDialog" title="分配角色" width="440px" append-to-body>
     <div class="dialog-user">
@@ -140,6 +159,44 @@ import { refLabel } from '@/mock/db'
 import type { Entity } from '@/types'
 
 const cfgKey = ref(0)
+const crudRef = ref<InstanceType<typeof CrudPage>>()
+const deptTreeRef = ref()
+const deptTreeData = ref<any[]>([])
+const deptSearch = ref('')
+const selectedDeptId = ref<number | null>(null)
+
+const filteredDeptTree = computed(() => {
+  if (!deptSearch.value.trim()) return deptTreeData.value
+  const kw = deptSearch.value.trim().toLowerCase()
+  const filter = (list: any[]): any[] => {
+    return list.filter(d => {
+      const match = d.name.toLowerCase().includes(kw)
+      if (d.children?.length) d.children = filter(d.children)
+      return match || d.children?.length
+    })
+  }
+  return filter(JSON.parse(JSON.stringify(deptTreeData.value)))
+})
+
+function buildDeptTree(list: Entity[], parentId = 0): any[] {
+  return list
+    .filter(d => Number(d.parentId) === parentId)
+    .sort((a, b) => Number(a.orderNum || 0) - Number(b.orderNum || 0))
+    .map(d => ({ ...d, children: buildDeptTree(list, Number(d.id)) }))
+}
+
+async function loadDeptTree() {
+  const res = await all('sysDept')
+  deptTreeData.value = buildDeptTree(res.data)
+}
+
+function handleDeptClick(data: Entity) {
+  selectedDeptId.value = data.id === 1 ? null : data.id
+  if (crudRef.value) {
+    crudRef.value.query.deptId = selectedDeptId.value || ''
+    crudRef.value.load()
+  }
+}
 const roles = ref<Entity[]>([])
 const roleDialog = ref(false)
 const current = ref<Entity | null>(null)
@@ -259,10 +316,19 @@ function parentText(key: string, x: Entity): string {
 
 watch(activeTab, () => { leftChecked.value = []; rightChecked.value = []; leftSearch.value = ''; rightSearch.value = '' })
 watch([leftSearch, rightSearch], () => { leftChecked.value = []; rightChecked.value = [] })
-onMounted(async () => { const res = await all('sysRole'); roles.value = res.data })
+onMounted(async () => { const res = await all('sysRole'); roles.value = res.data; loadDeptTree() })
 </script>
 
 <style scoped>
+.tree-sidebar-wrap { display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: start; }
+.dept-tree-panel { background: #fff; border: 1px solid var(--steel-200); border-radius: var(--r-md); overflow: hidden; position: sticky; top: 0; }
+.dept-tree-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--steel-100); }
+.dept-tree-head strong { font-size: 13px; font-weight: 650; }
+.dept-tree-panel :deep(.el-tree) { padding: 8px; max-height: calc(100vh - 200px); overflow: auto; }
+.dept-tree-panel :deep(.el-tree-node__content) { height: 32px; border-radius: var(--r-sm); }
+.dept-tree-panel :deep(.el-tree-node__content:hover) { background: var(--steel-50); }
+.dept-tree-panel :deep(.el-tree-node.is-current > .el-tree-node__content) { background: var(--brand-50); }
+.tree-sidebar-content { min-width: 0; }
 .role-tag { margin-right: 4px; }
 .dialog-user { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--steel-50); border-radius: var(--r-sm); margin-bottom: 14px; }
 .dialog-user > .el-icon { font-size: 22px; color: var(--brand-600); }
@@ -300,5 +366,5 @@ onMounted(async () => { const res = await all('sysRole'); roles.value = res.data
 .perm-sep { height: 1px; background: var(--steel-200); margin: 2px 0; }
 .perm-foot { margin-top: 12px; padding: 9px 12px; background: var(--steel-50); border: 1px solid var(--steel-100); border-radius: var(--r-sm); font-size: 12px; }
 .perm-foot b { font-family: var(--font-mono); color: var(--brand-700); }
-@media (max-width: 900px) { .perm-grid { grid-template-columns: 1fr; } .perm-actions { flex-direction: row; flex-wrap: nowrap; } }
+@media (max-width: 900px) { .perm-grid { grid-template-columns: 1fr; } .perm-actions { flex-direction: row; flex-wrap: nowrap; } .tree-sidebar-wrap { grid-template-columns: 1fr; } .dept-tree-panel { position: static; } }
 </style>

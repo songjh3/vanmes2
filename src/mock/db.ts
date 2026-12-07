@@ -168,6 +168,24 @@ function load(): DBShape {
         if (localCap.length) parsed.capacity = localCap
         // 版本迁移：补齐「容器绑定」表（下线装箱绑定记录）
         if (!Array.isArray(parsed.containerBind)) parsed.containerBind = []
+        // 版本迁移：部门补齐 orderNum / phone / email 字段
+        const depts: Entity[] = Array.isArray(parsed.sysDept) ? parsed.sysDept : []
+        if (depts.some(d => d.orderNum === undefined)) {
+          const seedDepts = seedLatest.sysDept || []
+          depts.forEach(d => {
+            const sd = seedDepts.find(x => Number(x.id) === Number(d.id))
+            if (sd) {
+              if (d.orderNum === undefined) d.orderNum = sd.orderNum ?? 0
+              if (d.phone === undefined) d.phone = sd.phone || ''
+              if (d.email === undefined) d.email = sd.email || ''
+            } else {
+              if (d.orderNum === undefined) d.orderNum = 0
+              if (d.phone === undefined) d.phone = ''
+              if (d.email === undefined) d.email = ''
+            }
+          })
+          parsed.sysDept = depts
+        }
         return parsed
       }
     }

@@ -860,12 +860,12 @@ export function createSeedData(): DBShape {
   ]
 
   db.sysDept = [
-    { id: 1, parentId: 0, name: '万和电气制造中心', code: 'ROOT', leader: '宋建合', status: '1' },
-    { id: 2, parentId: 1, name: '生产部', code: 'PROD', leader: '张琪', status: '1' },
-    { id: 3, parentId: 1, name: '质量管理部', code: 'QA', leader: '李英', status: '1' },
-    { id: 4, parentId: 1, name: '设备管理部', code: 'EQ', leader: '王刚', status: '1' },
-    { id: 5, parentId: 2, name: '总装一车间', code: 'W01', leader: '陈静', status: '1' },
-    { id: 6, parentId: 2, name: '前工序车间', code: 'W03', leader: '刘伟', status: '1' },
+    { id: 1, parentId: 0, name: '万和电气制造中心', code: 'ROOT', leader: '宋建合', orderNum: 1, phone: '0757-26668888', email: 'admin@vanward.com', status: '1' },
+    { id: 2, parentId: 1, name: '生产部', code: 'PROD', leader: '张琪', orderNum: 1, phone: '0757-26668801', email: 'prod@vanward.com', status: '1' },
+    { id: 3, parentId: 1, name: '质量管理部', code: 'QA', leader: '李英', orderNum: 2, phone: '0757-26668802', email: 'qa@vanward.com', status: '1' },
+    { id: 4, parentId: 1, name: '设备管理部', code: 'EQ', leader: '王刚', orderNum: 3, phone: '0757-26668803', email: 'eq@vanward.com', status: '1' },
+    { id: 5, parentId: 2, name: '总装一车间', code: 'W01', leader: '陈静', orderNum: 1, phone: '0757-26668804', email: 'asm1@vanward.com', status: '1' },
+    { id: 6, parentId: 2, name: '前工序车间', code: 'W03', leader: '刘伟', orderNum: 2, phone: '0757-26668805', email: 'pre@vanward.com', status: '1' },
   ]
 
   const seq = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
