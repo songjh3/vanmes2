@@ -9,7 +9,7 @@
         <el-form-item label="状态"><el-select v-model="query.status" clearable style="width: 125px"><el-option v-for="s in ['待生产','待检验','合格','不合格','已关闭']" :key="s" :label="s" :value="s" /></el-select></el-form-item>
         <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
           <span class="filter-btn-sep"></span>
-          <el-button :icon="Printer" :disabled="!selected.length" @click="openPrint">批次标签打印 ({{ selected.length }})</el-button>
+          <el-button v-if="permOk('pre:batch:label')" :icon="Printer" :disabled="!selected.length" @click="openPrint">批次标签打印 ({{ selected.length }})</el-button>
           <el-button type="primary" :icon="Plus" @click="openCreate">创建批次</el-button>
         </el-form-item>
       </el-form>
@@ -37,7 +37,7 @@
         <el-table-column prop="createTime" label="创建时间" width="145" />
         <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="printOne(row)">标签</el-button>
+            <el-button v-if="permOk('pre:batch:label')" link type="primary" size="small" @click="printOne(row)">标签</el-button>
             <el-button link type="danger" size="small" @click="del(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -75,7 +75,10 @@ import { Plus, Search, Refresh, Printer, InfoFilled } from '@element-plus/icons-
 import StatusTag from '@/components/StatusTag.vue'
 import BarcodePreview, { type LabelItem } from '@/components/BarcodePreview.vue'
 import { list, all, createPreBatch, removeById } from '@/api'
+import { hasPerm } from '@/utils/perm'
 import { findById, refLabel, param, table } from '@/mock/db'
+
+const permOk = (code: string) => hasPerm(code)
 import type { Entity } from '@/types'
 
 const route = useRoute(); const router = useRouter()

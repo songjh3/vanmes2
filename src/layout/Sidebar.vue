@@ -7,7 +7,7 @@
         <span class="brand-mark-line"></span>
       </div>
       <div class="brand-text" v-show="!app.sidebarCollapsed">
-        <strong>MES <span>EXEC</span></strong>
+        <strong>MES</strong>
         <small>制造执行系统</small>
       </div>
       <el-icon class="collapse-btn" @click="app.sidebarCollapsed = !app.sidebarCollapsed">
@@ -66,7 +66,8 @@ const app = useAppStore()
 
 const menuTree = computed(() => {
   const map = new Map<number, Entity & { children: Entity[] }>()
-  ;(auth.user?.menus || []).forEach(m => map.set(m.id, { ...m, children: [] }))
+  // 按钮级权限点（type=F）不进侧边栏，仅在角色权限树中配置
+  ;(auth.user?.menus || []).filter(m => m.type !== 'F').forEach(m => map.set(m.id, { ...m, children: [] }))
   const roots: Array<Entity & { children: Entity[] }> = []
   map.forEach(m => {
     if (!m.parentId) roots.push(m)

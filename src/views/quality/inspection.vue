@@ -14,7 +14,7 @@
         <el-form-item label="检验日期"><el-date-picker v-model="query.dateRange" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD" style="width: 240px" /></el-form-item>
         <el-form-item><el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button>
           <span class="filter-btn-sep"></span>
-          <el-button :icon="Download" @click="handleExport">导出 CSV</el-button>
+          <el-button v-if="permOk('report:export')" :icon="Download" @click="handleExport">导出 CSV</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -185,7 +185,7 @@
         <el-button @click="detailVisible = false">{{ detailCompleted ? '关闭' : '取消' }}</el-button>
         <template v-if="currentTask && !detailCompleted">
           <el-button :icon="Document" @click="saveDraft">保存草稿</el-button>
-          <el-button type="primary" :icon="CircleCheck" @click="submitReport">提交报告</el-button>
+          <el-button v-if="permOk('quality:ipqc:edit')" type="primary" :icon="CircleCheck" @click="submitReport">提交报告</el-button>
         </template>
       </template>
     </el-dialog>
@@ -210,7 +210,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh, Download, Close, InfoFilled, Document, CircleCheck } from '@element-plus/icons-vue'
 import { all, updateById, create } from '@/api'
 import { exportCSV } from '@/utils'
+import { hasPerm } from '@/utils/perm'
 import type { Entity } from '@/types'
+
+const permOk = (code: string) => hasPerm(code)
 
 const route = useRoute()
 

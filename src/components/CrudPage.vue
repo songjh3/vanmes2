@@ -34,7 +34,7 @@
           </template>
           <span v-if="config.search?.length && hasHeadButtons" class="filter-btn-sep"></span>
           <slot name="head-actions" />
-          <el-button v-if="!config.readonly" type="primary" :icon="Plus" @click="openCreate">新增</el-button>
+          <el-button v-if="!config.readonly && permOk(config.addPerm)" type="primary" :icon="Plus" @click="openCreate">新增</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -46,7 +46,7 @@
         </div>
         <div class="flex gap-2 items-center">
           <slot name="toolbar" :selected="selectedRows" />
-          <el-button v-if="!config.readonly && selectedRows.length" type="danger" plain :icon="Delete" @click="batchDelete">
+          <el-button v-if="!config.readonly && permOk(config.deletePerm) && selectedRows.length" type="danger" plain :icon="Delete" @click="batchDelete">
             批量删除 ({{ selectedRows.length }})
           </el-button>
           <el-tooltip content="刷新数据"><el-button link :icon="Refresh" @click="load" /></el-tooltip>
@@ -60,7 +60,7 @@
         style="width: 100%"
         :row-class-name="config.rowClassName"
       >
-        <el-table-column v-if="!config.readonly" type="selection" width="42" align="center" />
+        <el-table-column v-if="!config.readonly && (!config.deletePerm || permOk(config.deletePerm))" type="selection" width="42" align="center" />
         <el-table-column v-if="config.showIndex !== false" type="index" label="#" width="46" align="center" />
         <el-table-column
           v-for="col in config.columns" :key="col.prop"
@@ -90,9 +90,9 @@
           <template #default="{ row }">
             <slot name="row-actions" :row="row" :reload="load">
               <slot name="row-actions-before" :row="row" />
-              <el-button v-if="!config.readonly" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button v-if="!config.readonly" link type="danger" size="small" @click="removeOne(row)">删除</el-button>
-              <span v-if="config.readonly" class="text-muted">—</span>
+              <el-button v-if="!config.readonly && permOk(config.editPerm)" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="!config.readonly && permOk(config.deletePerm)" link type="danger" size="small" @click="removeOne(row)">删除</el-button>
+              <span v-if="config.readonly || (!permOk(config.editPerm) && !permOk(config.deletePerm))" class="text-muted">—</span>
             </slot>
           </template>
         </el-table-column>
@@ -167,6 +167,7 @@ import StatusTag from './StatusTag.vue'
 import CascadeSelect, { type CascadeStep } from './CascadeSelect.vue'
 import { list as apiList, all as apiAll, create as apiCreate, updateById, removeById, removeBatch as apiRemoveBatch } from '@/api'
 import { refLabel, findById } from '@/mock/db'
+import { hasPerm } from '@/utils/perm'
 import type { Option, Entity } from '@/types'
 
 export interface CrudColumn {
@@ -230,11 +231,17 @@ export interface CrudConfig {
   defaultSort?: { prop: string; order: 'ascending' | 'descending' }
   rowClassName?: ({ row }: { row: Entity }) => string
   transform?: (form: any, isEdit: boolean) => any
+  /** 按钮级权限码（type=F 菜单节点）；未配置则不校验 */
+  addPerm?: string
+  editPerm?: string
+  deletePerm?: string
 }
 
 const props = defineProps<{ config: CrudConfig }>()
 const emit = defineEmits<{ (e: 'loaded', rows: Entity[]): void }>()
 const slots = useSlots()
+// 按钮权限：配置了权限码才校验，未配置一律放行
+const permOk = (code?: string) => !code || hasPerm(code)
 
 const rows = ref<Entity[]>([])
 const total = ref(0)

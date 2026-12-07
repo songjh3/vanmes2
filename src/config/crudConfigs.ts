@@ -28,6 +28,7 @@ export const pointOptions: Option[] = [
 /* ============ 基础数据 ============ */
 export const factoryConfig: CrudConfig = {
   title: '工厂管理', description: '维护集团下属生产基地，车间/产线均归属工厂。', resource: 'factory',
+  addPerm: 'basic:factory:add', deletePerm: 'basic:factory:delete',
   columns: [
     { prop: 'code', label: '工厂编码', width: 110, type: 'text' },
     { prop: 'name', label: '工厂名称', minWidth: 180 },
@@ -128,6 +129,7 @@ export const stationConfig: CrudConfig = {
 
 export const materialConfig: CrudConfig = {
   title: '物料管理', description: '维护成品、关键件、普通件与原材料主数据。', resource: 'material',
+  addPerm: 'basic:material:add', editPerm: 'basic:material:edit', deletePerm: 'basic:material:delete',
   columns: [
     { prop: 'code', label: '物料编码', width: 145 },
 	{ prop: 'spec', label: '规格型号', width: 300 },
@@ -338,7 +340,7 @@ export const menuConfig: CrudConfig = {
     { prop: 'path', label: '路由路径', width: 180 },
     { prop: 'component', label: '组件', width: 170 },
     { prop: 'icon', label: '图标', width: 130 },
-    { prop: 'type', label: '类型', width: 80, type: 'options', options: [{ label: '目录', value: 'M' }, { label: '菜单', value: 'C' }, { label: '按钮', value: 'B' }] },
+    { prop: 'type', label: '类型', width: 80, type: 'options', options: [{ label: '目录', value: 'M' }, { label: '菜单', value: 'C' }, { label: '按钮', value: 'F' }] },
     { prop: 'order', label: '排序', width: 70, type: 'num' },
     { prop: 'status', label: '状态', width: 85, type: 'status' },
   ],
@@ -349,7 +351,7 @@ export const menuConfig: CrudConfig = {
     { prop: 'path', label: '路由路径', required: true, span: 12 },
     { prop: 'component', label: '组件路径', span: 12 },
     { prop: 'icon', label: '图标名', span: 12 },
-    { prop: 'type', label: '类型', type: 'select', options: [{ label: '目录', value: 'M' }, { label: '菜单', value: 'C' }, { label: '按钮', value: 'B' }], defaultValue: 'C', span: 12 },
+    { prop: 'type', label: '类型', type: 'select', options: [{ label: '目录', value: 'M' }, { label: '菜单', value: 'C' }, { label: '按钮', value: 'F' }], defaultValue: 'C', span: 12 },
     { prop: 'order', label: '排序', type: 'number', defaultValue: 1, span: 12 },
     { prop: 'permission', label: '权限标识', span: 12 },
     { prop: 'status', label: '状态', type: 'select', options: statusOptions, defaultValue: '1', span: 12 },

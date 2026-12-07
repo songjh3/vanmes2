@@ -123,7 +123,30 @@ function load(): DBShape {
         // 版本迁移：报表菜单「出入库扫码记录」改名「过站记录」
         const scanMenu = menus.find(m => Number(m.id) === 71)
         if (scanMenu && scanMenu.name === '出入库扫码记录') scanMenu.name = '过站记录'
+        // 版本迁移：按钮级权限点（type=F）合并进本地菜单，并按种子角色补齐按钮授权
+        const seedRolePerms: Record<number, number[]> = {
+          2: [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103],
+          3: [104, 105],
+          4: [96, 97, 98, 99, 101, 102],
+        }
+        const roles: Entity[] = Array.isArray(parsed.sysRole) ? parsed.sysRole : []
+        roles.forEach(r => {
+          const ids: number[] = Array.isArray(r.menuIds) ? [...r.menuIds] : []
+          if (Number(r.id) === 1) r.menuIds = menus.map(m => Number(m.id))
+          else {
+            // 原有分组补齐：BOM / 关键件维护 / 换绑 / 不良记录 / 维修 / 前工序不良
+            if (ids.includes(10)) [19, 25].forEach(id => { if (!ids.some(i => Number(i) === id)) ids.push(id) })
+            if (ids.includes(20) && !ids.some(i => Number(i) === 26)) ids.push(26)
+            if (ids.includes(20)) [27, 28].forEach(id => { if (!ids.some(i => Number(i) === id)) ids.push(id) })
+            if (ids.includes(30) && !ids.some(i => Number(i) === 34)) ids.push(34)
+            // 按钮级权限点补齐
+            const add = seedRolePerms[Number(r.id)] || []
+            add.forEach(b => { if (!ids.some(i => Number(i) === b)) ids.push(b) })
+            r.menuIds = ids
+          }
+        })
         parsed.sysMenu = menus
+        parsed.sysRole = roles
 
         // 版本迁移：Excel 导入的 130 项物料同步进本地数据（按编码去重），并补齐容器容量配置
         const seedMatCodes = new Set(seedLatest.material.filter(m => m.remark === 'Excel 导入').map(m => String(m.code)))
@@ -143,20 +166,6 @@ function load(): DBShape {
         })
         parsed.material = localMats
         if (localCap.length) parsed.capacity = localCap
-        // 版本迁移：按角色原有分组补齐新菜单权限
-        const roles: Entity[] = Array.isArray(parsed.sysRole) ? parsed.sysRole : []
-        roles.forEach(r => {
-          const ids: number[] = Array.isArray(r.menuIds) ? [...r.menuIds] : []
-          if (Number(r.id) === 1) r.menuIds = menus.map(m => Number(m.id))
-          else {
-            if (ids.includes(10)) [19, 25].forEach(id => { if (!ids.includes(id)) ids.push(id) })
-            if (ids.includes(20) && !ids.includes(26)) ids.push(26)
-            if (ids.includes(20)) [27, 28].forEach(id => { if (!ids.includes(id)) ids.push(id) })
-            if (ids.includes(30) && !ids.includes(34)) ids.push(34)
-            r.menuIds = ids
-          }
-        })
-        parsed.sysRole = roles
         return parsed
       }
     }

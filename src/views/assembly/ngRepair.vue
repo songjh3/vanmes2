@@ -62,7 +62,7 @@
             </el-form-item>
           </div>
 
-          <el-button type="primary" size="large" class="scan-submit" :loading="submitting" :disabled="!queue.length" @click="submitRepair">
+          <el-button v-if="permOk('assembly:ng:repair')" type="primary" size="large" class="scan-submit" :loading="submitting" :disabled="!queue.length" @click="submitRepair">
             <el-icon><CircleCheck /></el-icon> 提交维修（{{ queue.length }} 台）
           </el-button>
 
@@ -97,7 +97,10 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Ticket, Refresh, InfoFilled, CircleCheck } from '@element-plus/icons-vue'
 import { all, submitAssemblyNgRepair } from '@/api'
+import { hasPerm } from '@/utils/perm'
 import { findById } from '@/mock/db'
+
+const permOk = (code: string) => hasPerm(code)
 import type { Entity } from '@/types'
 
 const operators = ['张琪', '李英', '王刚', '陈静', '刘伟']

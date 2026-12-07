@@ -42,7 +42,7 @@ try {
       const target = document.querySelector('.el-table__body tr')
       if (!target) return null
       const cells = [...target.querySelectorAll('td')].map(td => td.textContent.trim())
-      return { code: cells[2], name: cells[3], spec: cells[4], unit: cells[5], type: cells[6] }
+      return { code: cells[2], name: cells[4], spec: cells[3], unit: cells[5], type: cells[6] }
     })
     if (!hit) throw new Error('搜索未命中导入物料')
     if (!hit.name.includes('Q16ET81')) throw new Error('名称异常: ' + hit.name)

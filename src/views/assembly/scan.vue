@@ -14,9 +14,9 @@
         <div class="scan-body">
           <div class="scan-op">
             <el-radio-group v-model="form.opType" size="large">
-              <el-radio-button value="上线"><el-icon><Upload /></el-icon> 上线</el-radio-button>
-              <el-radio-button value="过站"><el-icon><Switch /></el-icon> 过站</el-radio-button>
-              <el-radio-button value="下线"><el-icon><Download /></el-icon> 下线</el-radio-button>
+              <el-radio-button value="上线" :disabled="!permOk('assembly:scan:online')"><el-icon><Upload /></el-icon> 上线</el-radio-button>
+              <el-radio-button value="过站" :disabled="!permOk('assembly:scan:pass')"><el-icon><Switch /></el-icon> 过站</el-radio-button>
+              <el-radio-button value="下线" :disabled="!permOk('assembly:scan:offline')"><el-icon><Download /></el-icon> 下线</el-radio-button>
             </el-radio-group>
           </div>
 
@@ -118,8 +118,11 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Ticket, Crop, Upload, Download, Switch, InfoFilled, Connection } from '@element-plus/icons-vue'
 import { all, scanBarcode, createKeyPartScan } from '@/api'
+import { hasPerm } from '@/utils/perm'
 import { refLabel, param, table } from '@/mock/db'
 import type { Entity } from '@/types'
+
+const permOk = (code: string) => hasPerm(code)
 
 const lines = ref<Entity[]>([])
 const stations = ref<Entity[]>([])
@@ -183,7 +186,7 @@ async function submitScan() {
     const configs = form.opType === '上线'
       ? keyPartConfigs.value.filter(c => c.status === '1' && c.processType === stationProcess.value && Number(c.mainMaterialId) === Number(rec.materialId))
       : []
-    if (configs.length) {
+    if (configs.length && hasPerm('assembly:scan:keypart')) {
       lastScan.value = rec
       keyRows.value = configs.map(c => ({
         configId: c.id, materialId: c.childMaterialId,

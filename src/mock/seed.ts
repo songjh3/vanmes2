@@ -769,7 +769,7 @@ export function createSeedData(): DBShape {
   }
 
   /* ---------------- 系统管理 ---------------- */
-  const M = (id: number, parentId: number, name: string, path: string, component: string, icon: string, order: number, type: 'M' | 'C' = 'C', permission = '') =>
+  const M = (id: number, parentId: number, name: string, path: string, component: string, icon: string, order: number, type: 'M' | 'C' | 'F' = 'C', permission = '') =>
     ({ id, parentId, name, path, component, icon, permission, type, order, status: '1' as const })
 
   db.sysMenu = [
@@ -825,13 +825,38 @@ export function createSeedData(): DBShape {
     M(86, 80, '控制参数', '/system/param', 'system/param', 'Operation', 6),
   ]
 
-  const leafIds = db.sysMenu.filter(m => m.type === 'C').map(m => m.id)
-  const parentIds = db.sysMenu.filter(m => m.type === 'M').map(m => m.id)
+  /* ---------- 按钮级权限点（type=F，挂在所属页面菜单下） ---------- */
+  const F = (id: number, parentId: number, name: string, permission: string) =>
+    M(id, parentId, name, '', '', 'Pointer', 99, 'F', permission)
+  db.sysMenu.push(
+    F(87, 11, '新增', 'basic:factory:add'),
+    F(88, 11, '删除', 'basic:factory:delete'),
+    F(89, 15, '新增', 'basic:material:add'),
+    F(90, 15, '编辑', 'basic:material:edit'),
+    F(91, 15, '删除', 'basic:material:delete'),
+    F(92, 17, '标签打印', 'basic:container:label'),
+    F(93, 21, '新增计划', 'assembly:plan:add'),
+    F(94, 22, '拆分工单', 'assembly:order:split'),
+    F(95, 22, '工单流转', 'assembly:order:advance'),
+    F(96, 24, '扫码上线', 'assembly:scan:online'),
+    F(97, 24, '扫码过站', 'assembly:scan:pass'),
+    F(98, 24, '扫码下线', 'assembly:scan:offline'),
+    F(99, 24, '关键件绑定', 'assembly:scan:keypart'),
+    F(100, 27, '创建不良记录', 'assembly:ng:create'),
+    F(101, 28, '提交维修', 'assembly:ng:repair'),
+    F(102, 33, '批次标签', 'pre:batch:label'),
+    F(103, 34, '不良处理', 'pre:ng:handle'),
+    F(104, 43, 'IPQC 录入', 'quality:ipqc:edit'),
+    F(105, 71, '导出报表', 'report:export'),
+    F(106, 82, '保存角色权限', 'system:role:perm'),
+    F(107, 84, '人员数据权限', 'system:user:dataperm'),
+  )
+
   db.sysRole = [
-    { id: 1, name: '超级管理员', code: 'ADMIN', remark: '系统全部权限', menuIds: [...leafIds, ...parentIds], status: '1' },
-    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 70, 71, 72, 73], status: '1' },
-    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表', menuIds: [1, 10, 15, 19, 25, 27, 28, 34, 40, 41, 42, 43, 70, 71, 72, 73], status: '1' },
-    { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 26, 27, 28, 30, 33, 34, 70, 71, 72, 73], status: '1' },
+    { id: 1, name: '超级管理员', code: 'ADMIN', remark: '系统全部权限', menuIds: db.sysMenu.map(m => m.id), status: '1' },
+    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103], status: '1' },
+    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表（物料页仅查看）', menuIds: [1, 10, 15, 19, 25, 27, 28, 34, 40, 41, 42, 43, 70, 71, 72, 73, 104, 105], status: '1' },
+    { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 26, 27, 28, 30, 33, 34, 70, 71, 72, 73, 96, 97, 98, 99, 101, 102], status: '1' },
   ]
 
   db.sysDept = [

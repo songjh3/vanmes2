@@ -41,7 +41,7 @@
         <el-table-column label="处理时间" width="145"><template #default="{ row }">{{ row.handleTime || '—' }}</template></el-table-column>
         <el-table-column label="操作" width="90" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button v-if="row.status !== '已处理'" link type="primary" size="small" @click="openHandle(row)">处理</el-button>
+            <el-button v-if="row.status !== '已处理' && permOk('pre:ng:handle')" link type="primary" size="small" @click="openHandle(row)">处理</el-button>
             <span v-else class="text-muted">已处理</span>
           </template>
         </el-table-column>
@@ -97,7 +97,7 @@
       </el-form>
       <template #footer>
         <el-button @click="handleDialog = false">取消</el-button>
-        <el-button type="primary" :loading="handling" @click="submitHandle">提交处理</el-button>
+        <el-button v-if="permOk('pre:ng:handle')" type="primary" :loading="handling" @click="submitHandle">提交处理</el-button>
       </template>
     </el-dialog>
   </div>
@@ -108,7 +108,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Search, Refresh, InfoFilled } from '@element-plus/icons-vue'
 import { all, createPreNgRecord, handlePreNgRecord } from '@/api'
+import { hasPerm } from '@/utils/perm'
 import { findById } from '@/mock/db'
+
+const permOk = (code: string) => hasPerm(code)
 import type { Entity } from '@/types'
 
 const statusOptions = ['待处理', '部分处理', '已处理']
