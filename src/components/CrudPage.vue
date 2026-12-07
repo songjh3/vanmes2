@@ -12,7 +12,7 @@
           <el-select
             v-if="f.type === 'select'"
             v-model="query[f.prop]" clearable filterable :placeholder="`全部${f.label}`"
-            style="width: 150px"
+            style="width: 150px" :multiple="!!f.multiple"
           >
             <el-option v-for="o in resolvedOptions(f)" :key="o.value" :label="o.label" :value="o.value" />
           </el-select>
@@ -80,6 +80,9 @@
                 </template>
               </span>
               <span v-else-if="col.type === 'num'" class="num">{{ row[col.prop] ?? '—' }}</span>
+              <span v-else-if="col.type === 'options' && col.multi" class="multi-options">
+                <el-tag v-for="(v, i) in String(row[col.prop] || '').split(',').filter(Boolean)" :key="i" size="small" effect="plain" class="multi-tag">{{ optionLabel(col, v) }}</el-tag>
+              </span>
               <span v-else-if="col.type === 'options'" :style="optionStyle(col, row[col.prop])">{{ optionLabel(col, row[col.prop]) }}</span>
               <span v-else-if="col.type === 'date'" class="text-muted">{{ row[col.prop] || '—' }}</span>
               <span v-else>{{ row[col.prop] ?? '—' }}</span>
@@ -121,7 +124,7 @@
               <el-select
                 v-if="f.type === 'select'" v-model="form[f.prop]" filterable clearable
                 :placeholder="f.placeholder || `请选择${f.label}`" style="width: 100%"
-                :disabled="fieldDisabled(f)"
+                :disabled="fieldDisabled(f)" :multiple="!!f.multiple"
               >
                 <el-option v-for="o in resolvedOptions(f)" :key="o.value" :label="o.label" :value="o.value" />
               </el-select>
@@ -182,6 +185,8 @@ export interface CrudColumn {
   options?: Option[]
   /** 选项取自数据字典（sysDict.code），下拉与列表展示同源 */
   dictCode?: string
+  /** 多选模式：列表以 Tag 展示多个值，存储为逗号分隔字符串 */
+  multi?: boolean
   sortable?: boolean
   /** type='path'：由叶子外键逐级向上反查，展示完整归属路径 */
   path?: {
@@ -212,6 +217,8 @@ export interface CrudField {
   autoCode?: boolean
   /** 字段下方的数据来源提示，如「选项来源：数据字典 · 工序」 */
   hint?: string
+  /** 多选下拉：el-select 绑定数组，提交时转为逗号分隔字符串 */
+  multiple?: boolean
   defaultValue?: any
 }
 
@@ -356,7 +363,7 @@ function handleReset() {
 
 function resetForm() {
   Object.keys(form).forEach(k => delete form[k])
-  props.config.form.forEach(f => { form[f.prop] = f.defaultValue ?? (f.type === 'number' ? 0 : '') })
+  props.config.form.forEach(f => { form[f.prop] = f.multiple ? [] : (f.defaultValue ?? (f.type === 'number' ? 0 : '')) })
   Object.assign(form, props.config.defaultForm || {})
 }
 
@@ -373,6 +380,11 @@ async function openEdit(row: Entity) {
   dialogTitle.value = `编辑${props.config.title}`
   resetForm()
   Object.assign(form, row)
+  // 多选字段：逗号分隔字符串 → 数组
+  props.config.form.filter(f => f.multiple).forEach(f => {
+    const v = form[f.prop]
+    form[f.prop] = typeof v === 'string' && v ? v.split(',').filter(Boolean) : (v || [])
+  })
   dialogVisible.value = true
   nextTick(() => formRef.value?.clearValidate())
 }
@@ -385,6 +397,11 @@ async function submit() {
     const payload = props.config.transform ? props.config.transform({ ...form }, isEdit.value) : { ...form }
     // 编码字段不在新增表单中录入，交由服务端按规则自动生成
     if (!isEdit.value) props.config.form.filter(f => isAutoCode(f)).forEach(f => { delete payload[f.prop] })
+    // 多选字段：数组 → 逗号分隔字符串
+    props.config.form.filter(f => f.multiple).forEach(f => {
+      const v = payload[f.prop]
+      payload[f.prop] = Array.isArray(v) ? v.join(',') : (v || '')
+    })
     let res
     if (isEdit.value) res = await updateById(props.config.resource, form.id, payload)
     else res = await apiCreate(props.config.resource, payload)
@@ -447,3 +464,8 @@ watch(() => props.config.resource, () => { query.page = 1; load() }, { immediate
 onMounted(async () => { query.pageSize = props.config.pageSize || 10; await loadOptions(); load() })
 defineExpose({ load, rows, query })
 </script>
+
+<style scoped>
+.multi-options { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.multi-tag { border-radius: var(--r-sm); }
+</style>

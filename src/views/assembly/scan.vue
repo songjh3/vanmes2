@@ -53,7 +53,7 @@
           <div v-if="form.opType === '上线' && stationKeyCount" class="notice-bar notice-bar--warn kp-notice">
             <el-icon><Connection /></el-icon>
             <div>
-              当前工站工序「<b>{{ stationProcess }}</b>」已配置 <b>{{ stationKeyCount }}</b> 项关键件；
+              当前工站工序「<b>{{ stationProcessText }}</b>」已配置 <b>{{ stationKeyCount }}</b> 项关键件；
               上线扫码成功后将弹窗要求扫描关键件条码完成绑定（配置来源：基础数据 → 关键件维护）。
             </div>
           </div>
@@ -89,7 +89,7 @@
       <div class="notice-bar">
         <el-icon><Connection /></el-icon>
         <div>
-          总装 SN <b class="mono">{{ lastScan?.barcode }}</b> 在工序「<b>{{ stationProcess }}</b>」需绑定以下关键件，
+          总装 SN <b class="mono">{{ lastScan?.barcode }}</b> 在工序「<b>{{ stationProcessText }}</b>」需绑定以下关键件，
           请依次扫描关键件条码完成绑定（数据写入「报表管理 → 关键件扫码记录」）。
         </div>
       </div>
@@ -181,8 +181,12 @@ const keyRows = ref<any[]>([])
 const lastScan = ref<Entity | null>(null)
 
 const unusedBarcode = computed(() => table('barcode').find(b => b.status === '未使用'))
-const stationProcess = computed(() => stations.value.find(s => Number(s.id) === Number(form.stationId))?.processType || '')
-const stationKeyCount = computed(() => keyPartConfigs.value.filter(c => c.status === '1' && c.processType === stationProcess.value).length)
+const stationProcess = computed(() => {
+  const p = stations.value.find(s => Number(s.id) === Number(form.stationId))?.processType || ''
+  return p ? p.split(',').filter(Boolean) : []
+})
+const stationProcessText = computed(() => stationProcess.value.join('、'))
+const stationKeyCount = computed(() => keyPartConfigs.value.filter(c => c.status === '1' && stationProcess.value.includes(c.processType)).length)
 
 function materialCode(id: any) { return table('material').find(m => Number(m.id) === Number(id))?.code || '—' }
 
@@ -216,7 +220,7 @@ async function submitScan() {
 
     // 上线且工站工序 + 主物料命中关键件配置 → 弹出关键件绑定窗口
     const configs = form.opType === '上线'
-      ? keyPartConfigs.value.filter(c => c.status === '1' && c.processType === stationProcess.value && Number(c.mainMaterialId) === Number(rec.materialId))
+      ? keyPartConfigs.value.filter(c => c.status === '1' && stationProcess.value.includes(c.processType) && Number(c.mainMaterialId) === Number(rec.materialId))
       : []
     if (configs.length && hasPerm('assembly:scan:keypart')) {
       lastScan.value = rec

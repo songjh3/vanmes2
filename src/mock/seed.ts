@@ -54,6 +54,13 @@ export function createSeedData(): DBShape {
   ]
 
   const stationTypes = ['上料', '装配', '检测', '包装', '入库']
+  // 工站可完成多道工序（多对多关系），部分工站配置多工序
+  const stationMultiProcess: Record<number, string> = {
+    2: '装配,检测',   // 装配站也可做检测
+    4: '包装,入库',   // 包装站也可做入库
+    8: '装配,检测',   // 第二条线的装配站
+    11: '上料,装配',  // 上料站也可做装配
+  }
   // 工站点位池：上线点 / 过站点 / 下线点 三个属性，编辑时可下拉调整
   const pointPool = ['P01 首点位', 'P02 备点位', 'P03 备用点位']
   db.station = []
@@ -63,7 +70,7 @@ export function createSeedData(): DBShape {
       db.station.push({
         id: sid++, lineId: line.id, code: `S${pad(sid - 1)}`,
         name: `${line.name}·${stationTypes[i - 1]}站`,
-        processType: stationTypes[i - 1], status: line.status,
+        processType: stationMultiProcess[sid] || stationTypes[i - 1], status: line.status,
         onlinePoint: pointPool[(sid - 1) % pointPool.length],
         passPoint: pointPool[(sid - 2 + pointPool.length) % pointPool.length],
         offlinePoint: pointPool[(sid - 3 + pointPool.length * 2) % pointPool.length],
