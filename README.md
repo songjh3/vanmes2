@@ -1,5 +1,7 @@
 # MES 制造执行系统 · 演示版
 
+> **项目简介**：面向家电制造场景的完整 MES 演示系统，覆盖基础数据、总装生产、前工序管理、质量检验、设备模具、报表分析与系统管理七大模块。纯前端实现，零后端依赖，开箱即用。
+
 基于 **Vue 3 + TypeScript + Vite + Element Plus + Pinia + Vue Router + ECharts + JsBarcode** 构建的可本地运行 MES 演示系统。
 
 - ✅ **纯前端运行**：无需后端、无需数据库，数据通过浏览器 localStorage 持久化
