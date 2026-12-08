@@ -2,7 +2,7 @@
   <div class="page">
     <div class="notice-bar">
       <el-icon><InfoFilled /></el-icon>
-      <div>生产检测记录<b>来自检测配置与实际检测结果</b>，按物料、检测项、工站查询；点击「查看」可查看检测配置明细（标准范围 + 实测值 + 判定）。</div>
+      <div>生产检测记录<b>来自检测配置与实际检测结果</b>，按物料、检测项、工站查询；参考范围列显示检测配置设定的最小/最大值，实测值在范围内判定合格。</div>
     </div>
 
     <div class="filter-bar">
@@ -36,8 +36,19 @@
       </div>
       <el-table :data="rows" v-loading="loading" stripe border style="width: 100%" max-height="640">
         <el-table-column type="index" label="#" width="46" align="center" />
+        <el-table-column prop="barcode" label="SN 条码" width="130" type="mono">
+          <template #default="{ row }"><span class="text-mono" style="font-size: 11px">{{ row.barcode || '—' }}</span></template>
+        </el-table-column>
         <el-table-column prop="materialName" label="物料" minWidth="170" show-overflow-tooltip />
         <el-table-column prop="checkItem" label="检测项" width="110" />
+        <el-table-column label="参考范围" width="150" align="center">
+          <template #default="{ row }">
+            <span v-if="row.minValue !== 0 || row.maxValue !== 0" class="text-muted" style="font-size: 11px">
+              {{ row.minValue }} ~ {{ row.maxValue }}{{ row.unit ? ' ' + row.unit : '' }}
+            </span>
+            <span v-else class="text-muted" style="font-size: 11px">定性检测</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="measuredValue" label="实测值" width="100" align="right">
           <template #default="{ row }">
             <span v-if="row.measuredValue !== '' && row.measuredValue !== null" class="num">{{ row.measuredValue }}{{ row.unit ? ' ' + row.unit : '' }}</span>
@@ -52,11 +63,6 @@
         <el-table-column prop="stationName" label="工站" minWidth="150" show-overflow-tooltip />
         <el-table-column prop="operator" label="检测人" width="90" />
         <el-table-column prop="inspectTime" label="检测时间" width="145" />
-        <el-table-column label="操作" width="80" fixed="right" align="center">
-          <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openDetail(row)">查看</el-button>
-          </template>
-        </el-table-column>
         <template #empty><div class="empty-hint"><strong>暂无记录</strong>调整筛选条件或执行检测作业</div></template>
       </el-table>
       <div class="pagination-wrap">
@@ -65,30 +71,6 @@
       </div>
     </div>
 
-    <!-- 检测明细弹窗 -->
-    <el-dialog v-model="detailVisible" title="检测记录明细" width="520px" append-to-body>
-      <el-descriptions :column="2" border size="small" v-if="current">
-        <el-descriptions-item label="物料">{{ current.materialName }}</el-descriptions-item>
-        <el-descriptions-item label="检测项">{{ current.checkItem }}</el-descriptions-item>
-        <el-descriptions-item label="最小值">{{ current.minValue }}{{ current.unit ? ' ' + current.unit : '' }}</el-descriptions-item>
-        <el-descriptions-item label="最大值">{{ current.maxValue }}{{ current.unit ? ' ' + current.unit : '' }}</el-descriptions-item>
-        <el-descriptions-item label="实测值">
-          <strong :class="{ 'text-success': current.result === '合格', 'text-danger': current.result === '不合格' }">
-            {{ current.measuredValue !== '' && current.measuredValue !== null ? current.measuredValue + (current.unit ? ' ' + current.unit : '') : '—' }}
-          </strong>
-        </el-descriptions-item>
-        <el-descriptions-item label="判定结果">
-          <el-tag :type="current.result === '合格' ? 'success' : 'danger'" size="small">{{ current.result }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="工站">{{ current.stationName }}</el-descriptions-item>
-        <el-descriptions-item label="检测人">{{ current.operator }}</el-descriptions-item>
-        <el-descriptions-item label="检测时间" :span="2">{{ current.inspectTime }}</el-descriptions-item>
-        <el-descriptions-item label="备注" :span="2">{{ current.remark || '—' }}</el-descriptions-item>
-      </el-descriptions>
-      <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -104,8 +86,6 @@ const materials = ref<Entity[]>([])
 const rows = ref<Entity[]>([])
 const total = ref(0)
 const loading = ref(false)
-const detailVisible = ref(false)
-const current = ref<Entity | null>(null)
 const query = reactive<Record<string, any>>({ page: 1, pageSize: 10 })
 
 const checkItems = ['卤检1', '卤检2', '外观检测', '检大漏', '抽真空', '冷媒充注', '安规检测', '商检']
@@ -128,17 +108,17 @@ function handleReset() {
   Object.keys(query).forEach(k => { if (!['page', 'pageSize'].includes(k)) query[k] = '' })
   query.page = 1; load()
 }
-function openDetail(row: Entity) { current.value = row; detailVisible.value = true }
 async function exportData() {
   const res = await all('inspectionRecord')
   if (res.code !== 200) return
   exportCSV('生产检测记录', [
+    { label: 'SN 条码', prop: 'barcode' },
     { label: '物料', prop: 'materialName' },
     { label: '检测项', prop: 'checkItem' },
-    { label: '实测值', prop: 'measuredValue' },
     { label: '最小值', prop: 'minValue' },
     { label: '最大值', prop: 'maxValue' },
     { label: '单位', prop: 'unit' },
+    { label: '实测值', prop: 'measuredValue' },
     { label: '判定结果', prop: 'result' },
     { label: '工站', prop: 'stationName' },
     { label: '检测人', prop: 'operator' },

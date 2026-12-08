@@ -963,6 +963,7 @@ export function createSeedData(): DBShape {
     db.inspectionRecord.push({
       id: i + 1,
       configId: cfg.id,
+      barcode: `WH${pad(i + 1, 4)}`,
       materialId: cfg.materialId,
       materialName: cfg.materialName,
       checkItem: item,
