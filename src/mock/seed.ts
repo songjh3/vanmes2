@@ -954,16 +954,19 @@ export function createSeedData(): DBShape {
   /* ---------------- 生产检测记录 ---------------- */
   db.inspectionRecord = []
   const checkItems = ['卤检1', '卤检2', '外观检测', '检大漏', '抽真空', '冷媒充注', '安规检测', '商检']
+  // 优先使用已下线/已上线的真实条码构造检测记录
+  const usedBarcodes = db.barcode.filter(b => b.status === '已下线' || b.status === '已上线')
   for (let i = 0; i < 20; i++) {
     const cfg = db.inspectionConfig[i % db.inspectionConfig.length]
     const item = checkItems[i % checkItems.length]
     const isQuantitative = cfg.minValue !== 0 || cfg.maxValue !== 0
     const measured = isQuantitative ? Number((cfg.minValue + Math.random() * (cfg.maxValue - cfg.minValue)).toFixed(2)) : ''
     const pass = isQuantitative ? measured >= cfg.minValue && measured <= cfg.maxValue : Math.random() > 0.15
+    const bc = usedBarcodes[i % usedBarcodes.length]
     db.inspectionRecord.push({
       id: i + 1,
       configId: cfg.id,
-      barcode: `WH${pad(i + 1, 4)}`,
+      barcode: bc ? bc.barcode : `WH${pad(i + 1, 4)}`,
       materialId: cfg.materialId,
       materialName: cfg.materialName,
       checkItem: item,

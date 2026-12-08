@@ -172,6 +172,19 @@ function load(): DBShape {
         if (!Array.isArray(parsed.inspectionConfig)) parsed.inspectionConfig = seedLatest.inspectionConfig || []
         // 版本迁移：补齐「生产检测记录」表
         if (!Array.isArray(parsed.inspectionRecord)) parsed.inspectionRecord = seedLatest.inspectionRecord || []
+        // 版本迁移：补齐 inspectionRecord.barcode 字段（旧数据无条码）
+        const insRecords: Entity[] = Array.isArray(parsed.inspectionRecord) ? parsed.inspectionRecord : []
+        if (insRecords.some(r => !r.barcode)) {
+          const usedBarcodes: Entity[] = Array.isArray(parsed.barcode) ? parsed.barcode.filter(b => b.status !== '未使用') : []
+          let bcIdx = 0
+          insRecords.forEach(r => {
+            if (!r.barcode) {
+              if (bcIdx < usedBarcodes.length) { r.barcode = usedBarcodes[bcIdx++].barcode }
+              else { r.barcode = `WH${String(Math.max(0, ...insRecords.map(x => Number(x.id) || 0)) + r.id).padStart(4, '0')}` }
+            }
+          })
+          parsed.inspectionRecord = insRecords
+        }
         const dicts2: Entity[] = Array.isArray(parsed.sysDict) ? parsed.sysDict : []
         if (!dicts2.some(d => d.code === 'check_item')) {
           const seed = createSeedData()
