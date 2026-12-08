@@ -213,6 +213,8 @@ export interface CrudField {
   max?: number
   disabled?: boolean
   disabledInEdit?: boolean
+  /** 引用下拉的标签模板，如 '{code} {name}'；设置后缓存键含模板，避免不同格式互相覆盖 */
+  labelFormat?: string
   /** 编码字段：新增时隐藏并由系统自动生成，编辑时置灰（prop==='code' 自动识别） */
   autoCode?: boolean
   /** 字段下方的数据来源提示，如「选项来源：数据字典 · 工序」 */
@@ -294,7 +296,7 @@ function resolvedOptions(f: any): Option[] {
   if (f.dictCode) return optionCache[`dict:${f.dictCode}`] || []
   if (typeof f.options === 'string') return optionCache[f.options] || []
   if (f.options) return f.options
-  if (f.refResource) return optionCache[`${f.refResource}:${f.refField || 'name'}`] || []
+  if (f.refResource) return optionCache[`${f.refResource}:${f.refField || 'name'}${f.labelFormat ? ':' + f.labelFormat : ''}`] || []
   return optionCache[f.prop] || []
 }
 
@@ -304,7 +306,7 @@ async function loadOptions() {
   const collect = (fields: any[] = []) => fields.forEach(f => {
     if (f.dictCode) dicts.add(f.dictCode)
     else if (typeof f.options === 'string') refs.add(f.options)
-    else if (f.refResource) refs.add(`${f.refResource}:${f.refField || 'name'}`)
+    else if (f.refResource) refs.add(`${f.refResource}:${f.refField || 'name'}${f.labelFormat ? ':' + f.labelFormat : ''}`)
   })
   collect(props.config.form)
   collect(props.config.search)
@@ -318,9 +320,19 @@ async function loadOptions() {
   for (const key of refs) {
     if (optionCache[key]) continue
     tasks.push((async () => {
-      const [resource, field = 'name'] = key.split(':')
+      const parts = key.split(':')
+      const resource = parts[0]
+      const field = parts[1] || 'name'
+      const labelFmt = parts[2] || ''
       const res = await apiAll(resource)
-      if (res.code === 200) optionCache[key] = res.data.map(r => ({ label: r[field] ?? r.name ?? r.code, value: r.id }))
+      if (res.code === 200) optionCache[key] = res.data.map(r => {
+        const base = r[field] ?? r.name ?? r.code
+        if (labelFmt) {
+          const val = (labelFmt.match(/\{(\w+)\}/g) || []).map(m => m.slice(1, -1))
+          return { label: labelFmt.replace(/\{(\w+)\}/g, (_, k) => String(r[k] ?? '')), value: r.id }
+        }
+        return { label: base, value: r.id }
+      })
     })())
   }
   if (dicts.size) {

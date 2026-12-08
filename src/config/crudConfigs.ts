@@ -203,7 +203,8 @@ export const inspectionConfigConfig: CrudConfig = {
   title: '检测配置', description: '为「物料 + 检测项」配置检测参数（最小/最大值、单位、绑定工站），编辑时物料与检测项不可修改。', resource: 'inspectionConfig',
   addPerm: 'basic:inspectionConfig:add', editPerm: 'basic:inspectionConfig:edit', deletePerm: 'basic:inspectionConfig:delete',
   columns: [
-    { prop: 'materialId', label: '物料', minWidth: 200, type: 'ref', refResource: 'material' },
+    { prop: 'materialId', label: '物料编码', width: 130, type: 'ref', refResource: 'material', refField: 'code' },
+    { prop: 'materialName', label: '物料名称', minWidth: 170 },
     { prop: 'checkItem', label: '检测项', width: 120, type: 'options', dictCode: 'check_item' },
     { prop: 'minValue', label: '最小值', width: 100, type: 'num' },
     { prop: 'maxValue', label: '最大值', width: 100, type: 'num' },
@@ -217,7 +218,7 @@ export const inspectionConfigConfig: CrudConfig = {
     { prop: 'checkItem', label: '检测项', type: 'select', dictCode: 'check_item' },
   ],
   form: [
-    { prop: 'materialId', label: '物料', type: 'select', refResource: 'material', required: true, span: 12, disabledInEdit: true },
+    { prop: 'materialId', label: '物料', type: 'select', refResource: 'material', labelFormat: '{code} {name}', required: true, span: 12, disabledInEdit: true },
     { prop: 'checkItem', label: '检测项', type: 'select', dictCode: 'check_item', required: true, span: 12, disabledInEdit: true },
     { prop: 'minValue', label: '最小值', type: 'number', span: 12 },
     { prop: 'maxValue', label: '最大值', type: 'number', span: 12 },
