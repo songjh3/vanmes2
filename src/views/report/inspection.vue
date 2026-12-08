@@ -36,12 +36,12 @@
       </div>
       <el-table :data="rows" v-loading="loading" stripe border style="width: 100%" max-height="640">
         <el-table-column type="index" label="#" width="46" align="center" />
-        <el-table-column prop="barcode" label="SN 条码" width="200" show-overflow-tooltip>
+        <el-table-column prop="barcode" label="SN 条码" width="160" show-overflow-tooltip>
           <template #default="{ row }"><span class="text-mono" style="font-size: 11px; white-space: nowrap">{{ row.barcode || '—' }}</span></template>
         </el-table-column>
         <el-table-column prop="materialName" label="物料" minWidth="170" show-overflow-tooltip />
-        <el-table-column prop="checkItem" label="检测项" width="110" />
-        <el-table-column label="参考范围" width="150" align="center">
+        <el-table-column prop="checkItem" label="检测项" width="90" />
+        <el-table-column label="参考范围" width="130" align="center">
           <template #default="{ row }">
             <span v-if="row.minValue !== 0 || row.maxValue !== 0" class="text-muted" style="font-size: 11px">
               {{ row.minValue }} ~ {{ row.maxValue }}{{ row.unit ? ' ' + row.unit : '' }}
