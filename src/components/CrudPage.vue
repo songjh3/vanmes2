@@ -185,8 +185,8 @@ export interface CrudColumn {
   options?: Option[]
   /** 选项取自数据字典（sysDict.code），下拉与列表展示同源 */
   dictCode?: string
-  /** 按 udf1 过滤字典项（仅 dictCode 生效）：0=过站 1=关键件站 2=检测站 */
-  dictUdf1?: number
+  /** 按 udf1Value 过滤字典项（仅 dictCode 生效） */
+  dictUdf1?: string
   /** 多选模式：列表以 Tag 展示多个值，存储为逗号分隔字符串 */
   multi?: boolean
   sortable?: boolean
@@ -206,8 +206,8 @@ export interface CrudField {
   refField?: string
   /** 选项取自数据字典（sysDict.code），而非硬编码 */
   dictCode?: string
-  /** 按 udf1 过滤字典项（仅 dictCode 生效）：0=过站 1=关键件站 2=检测站 */
-  dictUdf1?: number
+  /** 按 udf1Value 过滤字典项（仅 dictCode 生效） */
+  dictUdf1?: string
   /** type='cascade'：逐层归属选择，v-model 绑定叶子外键 */
   steps?: CascadeStep[]
   required?: boolean
@@ -358,7 +358,7 @@ async function loadOptions() {
         optionCache[cacheKey] = dict
           ? [...ires.data]
               .filter(i => String(i.dictId) === String(dict.id) && i.status !== '0')
-              .filter(i => udf1Str === '' || String(i.udf1) === udf1Str)
+              .filter(i => udf1Str === '' || String(i.udf1Value) === udf1Str)
               .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0))
               .map(i => ({ label: i.label, value: i.value }))
           : []

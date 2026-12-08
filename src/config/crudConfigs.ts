@@ -223,7 +223,7 @@ export const inspectionConfigConfig: CrudConfig = {
     { prop: 'minValue', label: '最小值', type: 'number', span: 12 },
     { prop: 'maxValue', label: '最大值', type: 'number', span: 12 },
     { prop: 'unit', label: '单位', span: 12 },
-    { prop: 'processType', label: '绑定工序', type: 'select', dictCode: 'process_type', dictUdf1: 2, required: true, span: 12 },
+    { prop: 'processType', label: '绑定工序', type: 'select', dictCode: 'process_type', dictUdf1: '2', required: true, span: 12 },
     { prop: 'status', label: '状态', type: 'select', options: statusOptions, defaultValue: '1', span: 12 },
     { prop: 'remark', label: '备注', span: 24 },
   ],

@@ -259,8 +259,8 @@ async function submitScan() {
 
     // 按工序 udf1 分流：udf1=1 → 关键件站，udf1=2 → 检测站
     const stationProcessList = stationProcess.value // ["装配", "检测", ...]
-    const hasKeyPartStation = stationProcessList.some(p => processUdf1Map.value[p] === 1)
-    const hasInspectStation = stationProcessList.some(p => processUdf1Map.value[p] === 2)
+    const hasKeyPartStation = stationProcessList.some(p => processUdf1Map.value[p] === '1')
+    const hasInspectStation = stationProcessList.some(p => processUdf1Map.value[p] === '2')
 
     // 关键件：工站工序含 udf1=1 且命中关键件配置
     const configs = (form.opType === '上线' || form.opType === '过站') && hasKeyPartStation
@@ -386,7 +386,7 @@ function skipContainerBind() {
 
 /* ---------------- 过站检测录入 ---------------- */
 const inspectionConfigs = ref<Entity[]>([])
-const processUdf1Map = ref<Record<string, number>>({})
+const processUdf1Map = ref<Record<string, string>>({})
 const inspectDialog = ref(false)
 const inspectRows = ref<any[]>([])
 const inspectLastScan = ref<Entity | null>(null)
@@ -458,8 +458,8 @@ onMounted(async () => {
   // 构建工序 → udf1 映射（0=过站 1=关键件站 2=检测站）
   const procDict = dicts.data.find(d => d.code === 'process_type')
   if (procDict) {
-    const map: Record<string, number> = {}
-    dictItems.data.filter(i => String(i.dictId) === String(procDict.id)).forEach(i => { map[i.value] = Number(i.udf1) ?? 0 })
+    const map: Record<string, string> = {}
+    dictItems.data.filter(i => String(i.dictId) === String(procDict.id)).forEach(i => { if (i.udf1Value) map[i.value] = i.udf1Value })
     processUdf1Map.value = map
   }
   overflowCheck.value = param('OVERFLOW_CHECK', '1')

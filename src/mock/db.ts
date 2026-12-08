@@ -207,15 +207,25 @@ function load(): DBShape {
           }
           parsed.sysDict = dicts2
         }
-        // 版本迁移：为 process_type 字典项补 udf1 属性（0=过站 1=关键件站 2=检测站）
+        // 版本迁移：为 process_type 字典项补 udf1Value+udf1Comment（值=注释）
         const procDict2 = dicts2.find(d => d.code === 'process_type')
         if (procDict2) {
           const procItems: Entity[] = Array.isArray(parsed.sysDictItem) ? parsed.sysDictItem : []
           const seedProcItems = createSeedData().sysDictItem.filter(i => i.dictId === procDict2.id)
           procItems.forEach(item => {
-            if (item.dictId === Number(procDict2.id) && item.udf1 === undefined) {
-              const seedItem = seedProcItems.find(si => si.value === item.value)
-              if (seedItem) item.udf1 = seedItem.udf1
+            if (item.dictId === Number(procDict2.id)) {
+              // 旧数据 udf1(number) → udf1Value(string)+udf1Comment(string)
+              if (item.udf1 !== undefined && item.udf1Value === undefined) {
+                const seedItem = seedProcItems.find(si => si.value === item.value)
+                item.udf1Value = String(item.udf1)
+                item.udf1Comment = seedItem?.udf1Comment || ''
+                delete item.udf1
+              }
+              // 已有 udf1Value 但缺注释
+              if (item.udf1Value !== undefined && !item.udf1Comment) {
+                const seedItem = seedProcItems.find(si => si.value === item.value)
+                item.udf1Comment = seedItem?.udf1Comment || ''
+              }
             }
           })
           parsed.sysDictItem = procItems

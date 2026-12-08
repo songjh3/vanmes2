@@ -50,9 +50,15 @@
           <el-table-column type="index" label="#" width="46" align="center" />
           <el-table-column prop="label" label="标签" min-width="150" />
           <el-table-column prop="value" label="值" min-width="120" />
-          <el-table-column prop="udf1" label="UDF1" width="80" align="center">
+          <el-table-column prop="udf1Value" label="UDF1" width="150" align="center">
             <template #default="{ row }">
-              <span v-if="row.udf1 !== undefined && row.udf1 !== null" style="font-weight: 600">{{ row.udf1 }}</span>
+              <span v-if="row.udf1Value" style="font-weight: 600; font-size: 12px">{{ row.udf1Value }}={{ row.udf1Comment || '—' }}</span>
+              <span v-else style="color: var(--steel-400)">—</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="udf2Value" label="UDF2" width="150" align="center">
+            <template #default="{ row }">
+              <span v-if="row.udf2Value" style="font-weight: 600; font-size: 12px">{{ row.udf2Value }}={{ row.udf2Comment || '—' }}</span>
               <span v-else style="color: var(--steel-400)">—</span>
             </template>
           </el-table-column>
@@ -95,13 +101,28 @@
           </el-form-item>
           <el-form-item label="标签"><el-input v-model="itemForm.label" placeholder="请输入标签" /></el-form-item>
           <el-form-item label="值"><el-input v-model="itemForm.value" placeholder="请输入值" /></el-form-item>
-          <el-form-item label="UDF1"><el-input-number v-model="itemForm.udf1" :min="0" :max="9" :controls="false" style="width: 100%" placeholder="扩展属性" /></el-form-item>
           <el-form-item label="排序"><el-input-number v-model="itemForm.sort" :min="0" :controls="false" style="width: 100%" /></el-form-item>
           <el-form-item label="状态" class="full-row">
             <el-radio-group v-model="itemForm.status">
               <el-radio value="1">正常</el-radio>
               <el-radio value="0">停用</el-radio>
             </el-radio-group>
+          </el-form-item>
+          <el-form-item label="扩展属性" class="full-row">
+            <el-tabs v-model="udfTab" class="udf-tabs">
+              <el-tab-pane label="UDF1" name="udf1">
+                <div class="udf-dual">
+                  <el-input v-model="itemForm.udf1Value" placeholder="值（如 0/1/2 或 red）" />
+                  <el-input v-model="itemForm.udf1Comment" placeholder="注释（如 过站/关键件站/检测站 或 红色）" />
+                </div>
+              </el-tab-pane>
+              <el-tab-pane label="UDF2" name="udf2">
+                <div class="udf-dual">
+                  <el-input v-model="itemForm.udf2Value" placeholder="值" />
+                  <el-input v-model="itemForm.udf2Comment" placeholder="注释" />
+                </div>
+              </el-tab-pane>
+            </el-tabs>
           </el-form-item>
         </div>
       </el-form>
@@ -125,7 +146,8 @@ const typeEditing = ref(false)
 const typeForm = reactive<Entity>({ name: '', code: '', remark: '', id: undefined, status: '1' })
 const itemDialog = ref(false)
 const itemEditing = ref(false)
-const itemForm = reactive<Entity>({ dictId: 0, label: '', value: '', udf1: undefined, sort: 1, status: '1', id: undefined })
+const itemForm = reactive<Entity>({ dictId: 0, label: '', value: '', udf1Value: '', udf1Comment: '', udf2Value: '', udf2Comment: '', sort: 1, status: '1', id: undefined })
+const udfTab = ref('udf1')
 const typeQuery = reactive({ name: '' })
 
 const filteredTypes = computed(() => {
@@ -172,7 +194,7 @@ async function delType(row: Entity) {
 }
 function openItem(row?: Entity) {
   itemEditing.value = !!row
-  Object.assign(itemForm, row ? { ...row } : { dictId: current.value?.id || 0, label: '', value: '', udf1: undefined, sort: items.value.length + 1, status: '1', id: undefined })
+  Object.assign(itemForm, row ? { ...row } : { dictId: current.value?.id || 0, label: '', value: '', udf1Value: '', udf1Comment: '', udf2Value: '', udf2Comment: '', sort: items.value.length + 1, status: '1', id: undefined })
   itemDialog.value = true
 }
 async function saveItem() {
@@ -203,5 +225,7 @@ onMounted(loadTypes)
 .dict-item-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 .dict-item-grid .el-form-item { margin-bottom: 16px; }
 .dict-item-grid .full-row { grid-column: 1 / -1; }
-@media (max-width: 800px) { .dict-layout { grid-template-columns: 1fr; } .dict-item-grid { grid-template-columns: 1fr; } }
+.udf-tabs :deep(.el-tabs__header) { margin-bottom: 10px; }
+.udf-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 800px) { .dict-layout { grid-template-columns: 1fr; } .dict-item-grid { grid-template-columns: 1fr; } .udf-dual { grid-template-columns: 1fr; } }
 </style>
