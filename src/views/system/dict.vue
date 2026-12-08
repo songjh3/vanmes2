@@ -50,9 +50,9 @@
           <el-table-column type="index" label="#" width="46" align="center" />
           <el-table-column prop="label" label="标签" min-width="150" />
           <el-table-column prop="value" label="值" min-width="120" />
-          <el-table-column prop="udf1" label="UDF1" width="80" align="center">
+          <el-table-column prop="udf1" label="UDF1 工序性质" width="120" align="center">
             <template #default="{ row }">
-              <el-tag v-if="row.udf1 !== undefined && row.udf1 !== null" size="small" :type="row.udf1 === 1 ? 'warning' : row.udf1 === 2 ? 'danger' : 'info'" effect="plain">{{ row.udf1 }}</el-tag>
+              <el-tag v-if="row.udf1 !== undefined && row.udf1 !== null" size="small" :type="row.udf1 === 1 ? 'warning' : row.udf1 === 2 ? 'danger' : 'info'" effect="plain">{{ udf1Label(row.udf1) }}</el-tag>
               <span v-else style="color: var(--steel-400)">—</span>
             </template>
           </el-table-column>
@@ -94,7 +94,8 @@
         </el-form-item>
         <el-form-item label="标签"><el-input v-model="itemForm.label" placeholder="请输入标签" /></el-form-item>
         <el-form-item label="值"><el-input v-model="itemForm.value" placeholder="请输入值" /></el-form-item>
-        <el-form-item label="UDF1"><el-input-number v-model="itemForm.udf1" :min="0" :max="9" :controls="false" style="width: 100%" placeholder="0=过站 1=关键件站 2=检测站" /></el-form-item>
+        <el-form-item label="UDF1 工序性质"><el-input-number v-model="itemForm.udf1" :min="0" :max="9" :controls="false" style="width: 100%" placeholder="0=过站 1=关键件站 2=检测站" /></el-form-item>
+        <div v-if="itemForm.udf1 !== undefined && itemForm.udf1 !== null" class="field-hint">0=普通过站 · 1=关键件站（关键件绑定） · 2=检测站（检测数据录入）</div>
         <el-form-item label="排序"><el-input-number v-model="itemForm.sort" :min="0" :controls="false" style="width: 100%" /></el-form-item>
         <el-form-item label="状态">
           <el-radio-group v-model="itemForm.status">
@@ -130,6 +131,11 @@ const filteredTypes = computed(() => {
   if (!typeQuery.name.trim()) return dicts.value
   return dicts.value.filter(d => d.name.includes(typeQuery.name.trim()))
 })
+
+/** UDF1 工序性质值 → 中文标签 */
+function udf1Label(v: number): string {
+  return v === 1 ? '关键件站' : v === 2 ? '检测站' : '过站'
+}
 
 async function loadTypes() {
   const res = await all('sysDict')
@@ -198,5 +204,6 @@ onMounted(loadTypes)
 .head-actions { display: flex; gap: 8px; }
 .dict-left :deep(.el-table__row) { cursor: pointer; }
 .dict-left :deep(.el-table__row.current-row) { background: var(--brand-50); }
+.field-hint { font-size: 11px; color: var(--steel-500); margin-top: 4px; }
 @media (max-width: 800px) { .dict-layout { grid-template-columns: 1fr; } }
 </style>
