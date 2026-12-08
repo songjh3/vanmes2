@@ -824,6 +824,7 @@ export function createSeedData(): DBShape {
     M(71, 70, '过站记录', '/report/scan', 'report/scan', 'DataAnalysis', 1),
     M(72, 70, '关键件扫码记录', '/report/keypart', 'report/keypart', 'Connection', 2),
     M(73, 70, '关键件更换记录', '/report/replace', 'report/replace', 'RefreshRight', 3),
+    M(74, 70, '生产检测记录', '/report/inspection', 'report/inspection', 'Checked', 4),
     M(80, 0, '系统管理', '/system', 'Layout', 'Setting', 9, 'M'),
     M(81, 80, '菜单管理', '/system/menu', 'system/menu', 'Menu', 1),
     M(82, 80, '角色管理', '/system/role', 'system/role', 'UserFilled', 2),
@@ -856,6 +857,7 @@ export function createSeedData(): DBShape {
     F(103, 34, '不良处理', 'pre:ng:handle'),
     F(104, 43, 'IPQC 录入', 'quality:ipqc:edit'),
     F(105, 71, '导出报表', 'report:export'),
+    F(112, 74, '导出报表', 'report:inspection:export'),
     F(106, 82, '保存角色权限', 'system:role:perm'),
     F(107, 84, '人员数据权限', 'system:user:dataperm'),
     F(109, 108, '新增', 'basic:inspectionConfig:add'),
@@ -865,8 +867,8 @@ export function createSeedData(): DBShape {
 
   db.sysRole = [
     { id: 1, name: '超级管理员', code: 'ADMIN', remark: '系统全部权限', menuIds: db.sysMenu.map(m => m.id), status: '1' },
-    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 108, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 109, 110, 111], status: '1' },
-    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表（物料页仅查看）', menuIds: [1, 10, 15, 19, 25, 108, 27, 28, 34, 40, 41, 42, 43, 70, 71, 72, 73, 104, 105, 109, 110, 111], status: '1' },
+    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 108, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 70, 71, 72, 73, 74, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 109, 110, 111, 105, 112], status: '1' },
+    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表（物料页仅查看）', menuIds: [1, 10, 15, 19, 25, 108, 27, 28, 34, 40, 41, 42, 43, 70, 71, 72, 73, 74, 104, 105, 109, 110, 111, 112], status: '1' },
     { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 26, 27, 28, 30, 33, 34, 70, 71, 72, 73, 96, 97, 98, 99, 101, 102], status: '1' },
   ]
 
@@ -948,6 +950,34 @@ export function createSeedData(): DBShape {
     { id: 6, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '安规检测', minValue: 0, maxValue: 0, unit: '', stationId: 12, stationName: '总装二线·检测站', status: '1', remark: '安全规范全检' },
     { id: 7, materialId: 1, materialName: '燃气热水器整机', checkItem: '商检', minValue: 0, maxValue: 0, unit: '', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '商检项目' },
   ]
+
+  /* ---------------- 生产检测记录 ---------------- */
+  db.inspectionRecord = []
+  const checkItems = ['卤检1', '卤检2', '外观检测', '检大漏', '抽真空', '冷媒充注', '安规检测', '商检']
+  for (let i = 0; i < 20; i++) {
+    const cfg = db.inspectionConfig[i % db.inspectionConfig.length]
+    const item = checkItems[i % checkItems.length]
+    const isQuantitative = cfg.minValue !== 0 || cfg.maxValue !== 0
+    const measured = isQuantitative ? Number((cfg.minValue + Math.random() * (cfg.maxValue - cfg.minValue)).toFixed(2)) : ''
+    const pass = isQuantitative ? measured >= cfg.minValue && measured <= cfg.maxValue : Math.random() > 0.15
+    db.inspectionRecord.push({
+      id: i + 1,
+      configId: cfg.id,
+      materialId: cfg.materialId,
+      materialName: cfg.materialName,
+      checkItem: item,
+      minValue: cfg.minValue,
+      maxValue: cfg.maxValue,
+      unit: cfg.unit,
+      measuredValue: measured,
+      result: pass ? '合格' : '不合格',
+      stationId: cfg.stationId,
+      stationName: cfg.stationName,
+      operator: ['张琪', '李英', '王刚', '陈静'][i % 4],
+      inspectTime: d(-i, 8 + (i % 10)),
+      remark: pass ? '' : '超标，需复检',
+    })
+  }
 
   return db
 }
