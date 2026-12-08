@@ -135,14 +135,53 @@
         <el-button type="primary" @click="confirmContainerBind">确认绑定</el-button>
       </template>
     </el-dialog>
+    <!-- 过站检测录入：SN 物料命中检测配置时弹窗 -->
+    <el-dialog v-model="inspectDialog" title="检测数据录入" width="680px" append-to-body :close-on-click-modal="false">
+      <div class="notice-bar">
+        <el-icon><Checked /></el-icon>
+        <div>
+          总装 SN <b class="mono">{{ inspectLastScan?.barcode }}</b> 物料「<b>{{ inspectLastScan?.materialName }}</b>」已配置检测项，
+          请逐项录入实测值，系统将自动判定合格 / 不合格。
+          参考范围：最小值 ~ 最大值（单位）。
+        </div>
+      </div>
+      <el-table :data="inspectRows" border size="small" style="width: 100%; margin-top: 10px">
+        <el-table-column type="index" label="#" width="46" align="center" />
+        <el-table-column prop="checkItem" label="检测项" min-width="110" />
+        <el-table-column label="参考范围" min-width="130" align="center">
+          <template #default="{ row }">
+            <span class="mono" style="font-size: 10.5px">{{ row.minValue }} ~ {{ row.maxValue }} {{ row.unit }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="实测值" min-width="160">
+          <template #default="{ row }">
+            <el-input v-model="row.measuredValue" size="small" placeholder="录入实测值" @input="onInspectInput(row)" />
+          </template>
+        </el-table-column>
+        <el-table-column label="判定" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.judged" size="small" :type="row.pass ? 'success' : 'danger'" effect="plain">{{ row.pass ? 'PASS' : 'NG' }}</el-tag>
+            <span v-else style="color: var(--steel-400); font-size: 11px">—</span>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div v-if="inspectOverallResult" class="inspect-result" :class="inspectOverallResult.ok ? 'ok' : 'bad'">
+        <el-icon><component :is="inspectOverallResult.ok ? 'CircleCheckFilled' : 'CircleCloseFilled'" /></el-icon>
+        <span>整体判定：<b>{{ inspectOverallResult.ok ? '全部合格 (PASS)' : '存在不合格项 (NG)' }}</b></span>
+      </div>
+      <template #footer>
+        <el-button @click="skipInspection">跳过检测</el-button>
+        <el-button type="primary" :disabled="!canSubmitInspection" @click="submitInspection">确认提交检测</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Ticket, Crop, Upload, Download, Switch, InfoFilled, Connection, Box } from '@element-plus/icons-vue'
-import { all, scanBarcode, createKeyPartScan, bindContainerOffline } from '@/api'
+import { Ticket, Crop, Upload, Download, Switch, InfoFilled, Connection, Box, Checked } from '@element-plus/icons-vue'
+import { all, scanBarcode, createKeyPartScan, bindContainerOffline, create } from '@/api'
 import { hasPerm } from '@/utils/perm'
 import { refLabel, param, table } from '@/mock/db'
 import type { Entity } from '@/types'
@@ -214,6 +253,9 @@ async function submitScan() {
     lastResult.value = { ok: true, title: `${form.opType}成功`, message: `${rec.barcode} · ${res.message}` }
     form.barcode = ''
     loadRecords()
+
+    // 过站检测：物料命中检测配置时弹窗录入检测数据
+    checkInspection(rec)
 
     // 下线装箱：每满 N 个弹窗扫描容器编码绑定
     checkOfflineBatch(rec)
@@ -309,10 +351,95 @@ function skipContainerBind() {
   ElMessage.warning('已跳过容器绑定，下线 SN 未关联容器')
 }
 
+/* ---------------- 过站检测录入 ---------------- */
+const inspectionConfigs = ref<Entity[]>([])
+const inspectDialog = ref(false)
+const inspectRows = ref<any[]>([])
+const inspectLastScan = ref<Entity | null>(null)
+const inspectOverallResult = computed(() => {
+  if (!inspectRows.value.length || inspectRows.value.some(r => !r.judged)) return null
+  const allPass = inspectRows.value.every(r => r.pass)
+  return { ok: allPass }
+})
+const canSubmitInspection = computed(() => inspectRows.value.length > 0 && inspectRows.value.every(r => r.judged))
+
+/** 过站扫码成功后：检查物料是否命中检测配置 */
+function checkInspection(rec: Entity) {
+  if (form.opType !== '过站') return
+  const configs = inspectionConfigs.value.filter(c => c.status === '1' && Number(c.materialId) === Number(rec.materialId))
+  if (!configs.length) return
+  inspectLastScan.value = rec
+  inspectRows.value = configs.map(c => ({
+    configId: c.id,
+    checkItem: c.checkItem,
+    minValue: c.minValue,
+    maxValue: c.maxValue,
+    unit: c.unit || '',
+    measuredValue: '',
+    judged: false,
+    pass: false,
+  }))
+  inspectDialog.value = true
+}
+
+/** 录入实测值时自动判定单项 */
+function onInspectInput(row: any) {
+  const val = row.measuredValue.trim()
+  if (val === '') { row.judged = false; row.pass = false; return }
+  const measured = Number(val)
+  if (Number.isNaN(measured)) { row.judged = false; row.pass = false; return }
+  row.pass = measured >= Number(row.minValue) && measured <= Number(row.maxValue)
+  row.judged = true
+}
+
+/** 确认提交检测：将各检测项写入 inspectionRecord */
+async function submitInspection() {
+  if (!canSubmitInspection.value || !inspectLastScan.value) return
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  for (const row of inspectRows.value) {
+    await create('inspectionRecord', {
+      barcode: inspectLastScan.value.barcode,
+      materialId: inspectLastScan.value.materialId,
+      materialName: inspectLastScan.value.materialName,
+      checkItem: row.checkItem,
+      minValue: row.minValue,
+      maxValue: row.maxValue,
+      unit: row.unit,
+      measuredValue: Number(row.measuredValue),
+      result: row.pass ? 'PASS' : 'NG',
+      stationId: form.stationId || '',
+      operator: form.operator,
+      inspectTime: now,
+    })
+  }
+  const failCount = inspectRows.value.filter(r => !r.pass).length
+  inspectDialog.value = false
+  if (failCount > 0) {
+    lastResult.value = {
+      ok: false, title: '过站成功 · 检测 NG',
+      message: `${inspectLastScan.value.barcode} · ${inspectRows.value.length - failCount} 项合格，${failCount} 项不合格`,
+    }
+    ElMessage.warning(`检测完成：${failCount} 项不合格`)
+  } else {
+    lastResult.value = {
+      ok: true, title: '过站成功 · 检测 PASS',
+      message: `${inspectLastScan.value.barcode} · ${inspectRows.value.length} 项检测全部合格`,
+    }
+    ElMessage.success(`检测完成：全部 ${inspectRows.value.length} 项合格`)
+  }
+}
+
+/** 跳过检测：关闭弹窗，过站结果不受影响 */
+function skipInspection() {
+  inspectDialog.value = false
+  ElMessage.info('已跳过检测录入，过站扫码结果不受影响')
+}
+
 onMounted(async () => {
-  const [l, s, c, k] = await Promise.all([all('line'), all('station'), all('containerType'), all('keyPartConfig')])
+  const [l, s, c, k, ic] = await Promise.all([all('line'), all('station'), all('containerType'), all('keyPartConfig'), all('inspectionConfig')])
   lines.value = l.data.filter(x => x.status === '1'); stations.value = s.data
   containerTypes.value = c.data; keyPartConfigs.value = k.data
+  inspectionConfigs.value = ic.data
   overflowCheck.value = param('OVERFLOW_CHECK', '1')
   offlineBatchThreshold.value = Number(param('OFFLINE_CONTAINER_BATCH', '0')) || 0
   const first = stationOptions.value[0]
@@ -349,5 +476,9 @@ onMounted(async () => {
 .record-panel :deep(.el-table__header-wrapper th) { font-size: 11px; }
 .container-code-input :deep(.el-input__wrapper) { box-shadow: none; border: 1px solid var(--steel-300); border-radius: var(--r-sm); padding: 10px 12px; background: var(--steel-50); }
 .container-code-input :deep(.el-input__wrapper.is-focus) { background: #fff; border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--brand-100); }
+.inspect-result { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-radius: var(--r-sm); margin-top: 12px; font-size: 13px; }
+.inspect-result.ok { background: var(--success-bg); color: var(--success); }
+.inspect-result.bad { background: var(--danger-bg); color: var(--danger); }
+.inspect-result .el-icon { font-size: 18px; }
 @media (max-width: 1000px) { .scan-layout { grid-template-columns: 1fr; } }
 </style>
