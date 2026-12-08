@@ -792,6 +792,7 @@ export function createSeedData(): DBShape {
     M(18, 10, '物料容器容量', '/basic/capacity', 'basic/capacity', 'SetUp', 8),
     M(19, 10, 'BOM管理', '/basic/bom', 'basic/bom', 'Connection', 9),
     M(25, 10, '关键件维护', '/basic/keypart', 'basic/keyPart', 'Box', 10),
+    M(108, 10, '检测配置', '/basic/inspection-config', 'basic/inspectionConfig', 'Checked', 11),
     M(20, 0, '总装管理', '/assembly', 'Layout', 'Setting', 3, 'M'),
     M(21, 20, '生产计划', '/assembly/plan', 'assembly/plan', 'Document', 1),
     M(22, 20, '生产工单', '/assembly/order', 'assembly/order', 'Tickets', 2),
@@ -857,12 +858,15 @@ export function createSeedData(): DBShape {
     F(105, 71, '导出报表', 'report:export'),
     F(106, 82, '保存角色权限', 'system:role:perm'),
     F(107, 84, '人员数据权限', 'system:user:dataperm'),
+    F(109, 108, '新增', 'basic:inspectionConfig:add'),
+    F(110, 108, '编辑', 'basic:inspectionConfig:edit'),
+    F(111, 108, '删除', 'basic:inspectionConfig:delete'),
   )
 
   db.sysRole = [
     { id: 1, name: '超级管理员', code: 'ADMIN', remark: '系统全部权限', menuIds: db.sysMenu.map(m => m.id), status: '1' },
-    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103], status: '1' },
-    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表（物料页仅查看）', menuIds: [1, 10, 15, 19, 25, 27, 28, 34, 40, 41, 42, 43, 70, 71, 72, 73, 104, 105], status: '1' },
+    { id: 2, name: '生产主管', code: 'PRODUCTION', remark: '基础数据、总装、前工序、报表', menuIds: [1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25, 108, 20, 21, 22, 23, 24, 26, 27, 28, 30, 31, 32, 33, 34, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 109, 110, 111], status: '1' },
+    { id: 3, name: '质量工程师', code: 'QUALITY', remark: '基础数据、质量、报表（物料页仅查看）', menuIds: [1, 10, 15, 19, 25, 108, 27, 28, 34, 40, 41, 42, 43, 70, 71, 72, 73, 104, 105, 109, 110, 111], status: '1' },
     { id: 4, name: '产线操作工', code: 'OPERATOR', remark: '扫码作业与报表查询', menuIds: [1, 20, 23, 24, 26, 27, 28, 30, 33, 34, 70, 71, 72, 73, 96, 97, 98, 99, 101, 102], status: '1' },
   ]
 
@@ -894,6 +898,10 @@ export function createSeedData(): DBShape {
     ['process_type', '工序', [
       ['上料', '上料'], ['钣金', '钣金'], ['焊接', '焊接'], ['注塑', '注塑'],
       ['装配', '装配'], ['检测', '检测'], ['包装', '包装'], ['入库', '入库'],
+    ]],
+    ['check_item', '检测项名称', [
+      ['卤检1', '卤检1'], ['卤检2', '卤检2'], ['外观检测', '外观检测'], ['检大漏', '检大漏'],
+      ['抽真空', '抽真空'], ['冷媒充注', '冷媒充注'], ['安规检测', '安规检测'], ['商检', '商检'],
     ]],
   ]
   db.sysDict = []
@@ -929,6 +937,17 @@ export function createSeedData(): DBShape {
   }
 
   db.containerBind = []
+
+  /* ---------------- 检测配置 ---------------- */
+  db.inspectionConfig = [
+    { id: 1, materialId: 1, materialName: '燃气热水器整机', checkItem: '卤检1', minValue: 0, maxValue: 0.05, unit: 'MPa', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '气密性检测' },
+    { id: 2, materialId: 1, materialName: '燃气热水器整机', checkItem: '外观检测', minValue: 0, maxValue: 0, unit: '', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '外观全检' },
+    { id: 3, materialId: 1, materialName: '燃气热水器整机', checkItem: '检大漏', minValue: 0, maxValue: 0.01, unit: 'MPa', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '大漏检测' },
+    { id: 4, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '冷媒充注', minValue: 450, maxValue: 550, unit: 'g', stationId: 12, stationName: '总装二线·检测站', status: '1', remark: '冷媒定量充注' },
+    { id: 5, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '抽真空', minValue: -0.1, maxValue: 0, unit: 'MPa', stationId: 12, stationName: '总装二线·检测站', status: '1', remark: '真空度检测' },
+    { id: 6, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '安规检测', minValue: 0, maxValue: 0, unit: '', stationId: 12, stationName: '总装二线·检测站', status: '1', remark: '安全规范全检' },
+    { id: 7, materialId: 1, materialName: '燃气热水器整机', checkItem: '商检', minValue: 0, maxValue: 0, unit: '', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '商检项目' },
+  ]
 
   return db
 }

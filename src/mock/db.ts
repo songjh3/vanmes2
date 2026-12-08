@@ -125,8 +125,8 @@ function load(): DBShape {
         if (scanMenu && scanMenu.name === '出入库扫码记录') scanMenu.name = '过站记录'
         // 版本迁移：按钮级权限点（type=F）合并进本地菜单，并按种子角色补齐按钮授权
         const seedRolePerms: Record<number, number[]> = {
-          2: [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103],
-          3: [104, 105],
+          2: [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 109, 110, 111],
+          3: [104, 105, 109, 110, 111],
           4: [96, 97, 98, 99, 101, 102],
         }
         const roles: Entity[] = Array.isArray(parsed.sysRole) ? parsed.sysRole : []
@@ -135,7 +135,7 @@ function load(): DBShape {
           if (Number(r.id) === 1) r.menuIds = menus.map(m => Number(m.id))
           else {
             // 原有分组补齐：BOM / 关键件维护 / 换绑 / 不良记录 / 维修 / 前工序不良
-            if (ids.includes(10)) [19, 25].forEach(id => { if (!ids.some(i => Number(i) === id)) ids.push(id) })
+            if (ids.includes(10)) [19, 25, 108].forEach(id => { if (!ids.some(i => Number(i) === id)) ids.push(id) })
             if (ids.includes(20) && !ids.some(i => Number(i) === 26)) ids.push(26)
             if (ids.includes(20)) [27, 28].forEach(id => { if (!ids.some(i => Number(i) === id)) ids.push(id) })
             if (ids.includes(30) && !ids.some(i => Number(i) === 34)) ids.push(34)
@@ -168,6 +168,24 @@ function load(): DBShape {
         if (localCap.length) parsed.capacity = localCap
         // 版本迁移：补齐「容器绑定」表（下线装箱绑定记录）
         if (!Array.isArray(parsed.containerBind)) parsed.containerBind = []
+        // 版本迁移：补齐「检测配置」表与「检测项名称」字典
+        if (!Array.isArray(parsed.inspectionConfig)) parsed.inspectionConfig = seedLatest.inspectionConfig || []
+        const dicts2: Entity[] = Array.isArray(parsed.sysDict) ? parsed.sysDict : []
+        if (!dicts2.some(d => d.code === 'check_item')) {
+          const seed = createSeedData()
+          const ciDict = seed.sysDict.find(d => d.code === 'check_item')
+          if (ciDict) {
+            const newId = Math.max(0, ...dicts2.map(d => Number(d.id) || 0)) + 1
+            const items: Entity[] = parsed.sysDictItem || []
+            let itemId = Math.max(0, ...items.map(i => Number(i.id) || 0)) + 1
+            dicts2.push({ ...ciDict, id: newId })
+            seed.sysDictItem
+              .filter(i => i.dictId === ciDict.id)
+              .forEach(i => items.push({ ...i, id: itemId++, dictId: newId }))
+            parsed.sysDictItem = items
+          }
+          parsed.sysDict = dicts2
+        }
         // 版本迁移：部门补齐 orderNum / phone / email 字段
         const depts: Entity[] = Array.isArray(parsed.sysDept) ? parsed.sysDept : []
         if (depts.some(d => d.orderNum === undefined)) {

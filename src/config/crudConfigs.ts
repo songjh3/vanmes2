@@ -199,6 +199,35 @@ export const capacityConfig: CrudConfig = {
   ],
 }
 
+export const inspectionConfigConfig: CrudConfig = {
+  title: '检测配置', description: '为「物料 + 检测项」配置检测参数（最小/最大值、单位、绑定工站），编辑时物料与检测项不可修改。', resource: 'inspectionConfig',
+  addPerm: 'basic:inspectionConfig:add', editPerm: 'basic:inspectionConfig:edit', deletePerm: 'basic:inspectionConfig:delete',
+  columns: [
+    { prop: 'materialId', label: '物料', minWidth: 200, type: 'ref', refResource: 'material' },
+    { prop: 'checkItem', label: '检测项', width: 120, type: 'options', dictCode: 'check_item' },
+    { prop: 'minValue', label: '最小值', width: 100, type: 'num' },
+    { prop: 'maxValue', label: '最大值', width: 100, type: 'num' },
+    { prop: 'unit', label: '单位', width: 80 },
+    { prop: 'stationId', label: '绑定工站', width: 160, type: 'ref', refResource: 'station' },
+    { prop: 'status', label: '状态', width: 85, type: 'status' },
+    { prop: 'remark', label: '备注', minWidth: 150 },
+  ],
+  search: [
+    { prop: 'materialId', label: '物料', type: 'select', refResource: 'material' },
+    { prop: 'checkItem', label: '检测项', type: 'select', dictCode: 'check_item' },
+  ],
+  form: [
+    { prop: 'materialId', label: '物料', type: 'select', refResource: 'material', required: true, span: 12, disabledInEdit: true },
+    { prop: 'checkItem', label: '检测项', type: 'select', dictCode: 'check_item', required: true, span: 12, disabledInEdit: true },
+    { prop: 'minValue', label: '最小值', type: 'number', span: 12 },
+    { prop: 'maxValue', label: '最大值', type: 'number', span: 12 },
+    { prop: 'unit', label: '单位', span: 12 },
+    { prop: 'stationId', label: '绑定工站', type: 'select', refResource: 'station', span: 12 },
+    { prop: 'status', label: '状态', type: 'select', options: statusOptions, defaultValue: '1', span: 12 },
+    { prop: 'remark', label: '备注', span: 24 },
+  ],
+}
+
 /* ============ 质量 / 设备 / 模具（台账类） ============ */
 // 检验标准已改为自定义主子表页面（标准 + 多个检验项目），见 src/views/quality/standard.vue
 
