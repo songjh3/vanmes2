@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工站-工序-检测-关键件 关系图</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8f9fa; margin: 0; padding: 32px; }
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 32px; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 8px; color: #1a1a2e; }
+  p.desc { font-size: 14px; color: #666; margin: 0 0 24px; line-height: 1.6; }
+  .mermaid { display: flex; justify-content: center; }
+  .legend { margin-top: 24px; display: flex; gap: 24px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #555; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>工站 → 工序 → 检测配置 / 关键件配置 关系图</h1>
+  <p class="desc">工站通过 processType（逗号分隔多选）引用工序字典；工序字典通过 udf1Value 标记性质（0=过站 / 1=关键件站 / 2=检测站）；过站扫码时按 udf1Value 分流到关键件绑定或检测数据录入。</p>
+
+  <div class="mermaid">
+erDiagram
+    station ||--o{ station_process : "processType 逗号分隔多选"
+    process_type_dict ||--o{ station_process : "被工站引用"
+    station ||--o{ key_part_config : "工序命中 udf1=1"
+    station ||--o{ inspection_config : "工序命中 udf1=2"
+    process_type_dict ||--o{ key_part_config : "processType=关键件站"
+    process_type_dict ||--o{ inspection_config : "processType=检测站"
+    material ||--o{ key_part_config : "mainMaterialId 主物料"
+    material ||--o{ key_part_config : "childMaterialId BOM下层"
+    material ||--o{ inspection_config : "materialId 被检测物料"
+
+    station {
+        bigint id PK
+        string name "工站名称"
+        bigint lineId FK "所属产线"
+        string processType "逗号分隔: 装配,检测"
+    }
+
+    process_type_dict {
+        bigint id PK
+        string code "process_type"
+        string label "上料/装配/检测..."
+        string value "上料/装配/检测..."
+        string udf1Value "0=过站 1=关键件站 2=检测站"
+        string udf1Comment "中文注释"
+    }
+
+    station_process {
+        bigint stationId FK
+        string processValue "从 processType 拆出"
+    }
+
+    key_part_config {
+        bigint id PK
+        bigint mainMaterialId FK "主物料(成品)"
+        bigint childMaterialId FK "BOM下层关键件"
+        string processType "仅选 udf1=1"
+        string status "1启用 0停用"
+        string remark
+    }
+
+    inspection_config {
+        bigint id PK
+        bigint materialId FK "被检测物料"
+        string checkItem "检测项名称(字典)"
+        decimal minValue "最小值"
+        decimal maxValue "最大值"
+        string unit "单位"
+        string processType "仅选 udf1=2"
+        string status "1启用 0停用"
+        string remark
+    }
+
+    material {
+        bigint id PK
+        string code "物料编码"
+        string name "物料名称"
+        string type "成品/关键件/普通件"
+    }
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="legend-dot" style="background:#e74c3c"></span> 关键件站 (udf1Value=1)</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#3498db"></span> 检测站 (udf1Value=2)</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#95a5a6"></span> 普通过站 (udf1Value=0)</div>
+  </div>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    er: {
+      useMaxWidth: true,
+      entityPadding: 15,
+      minEntityWidth: 180,
+      fontSize: 13
+    },
+    theme: 'default',
+    themeVariables: {
+      primaryColor: '#eef2ff',
+      primaryTextColor: '#1a1a2e',
+      primaryBorderColor: '#6366f1',
+      lineColor: '#94a3b8',
+      fontSize: '13px'
+    }
+  });
+</script>
+</body>
+</html>

@@ -216,15 +216,15 @@ function load(): DBShape {
             if (item.dictId === Number(procDict2.id)) {
               // 旧数据 udf1(number) → udf1Value(string)+udf1Comment(string)
               if (item.udf1 !== undefined && item.udf1Value === undefined) {
-                const seedItem = seedProcItems.find(si => si.value === item.value)
                 item.udf1Value = String(item.udf1)
+                const seedItem = seedProcItems.find(si => si.value === item.value)
                 item.udf1Comment = seedItem?.udf1Comment || ''
                 delete item.udf1
               }
-              // 已有 udf1Value 但缺注释
-              if (item.udf1Value !== undefined && !item.udf1Comment) {
-                const seedItem = seedProcItems.find(si => si.value === item.value)
-                item.udf1Comment = seedItem?.udf1Comment || ''
+              // 已有 udf1Value 但注释文案旧版（关键件站/检测站）→ 同步为新文案
+              if (item.udf1Value !== undefined && item.udf1Comment) {
+                if (item.udf1Comment === '关键件站') item.udf1Comment = '关键件'
+                if (item.udf1Comment === '检测站') item.udf1Comment = '检测'
               }
             }
           })
