@@ -951,36 +951,42 @@ export function createSeedData(): DBShape {
     { id: 7, materialId: 1, materialName: '燃气热水器整机', checkItem: '商检', minValue: 0, maxValue: 0, unit: '', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '商检项目' },
   ]
 
-  /* ---------------- 生产检测记录 ---------------- */
+  /* ---------------- 生产检测记录（一个 SN 多个检测项目） ---------------- */
   db.inspectionRecord = []
   const checkItems = ['卤检1', '卤检2', '外观检测', '检大漏', '抽真空', '冷媒充注', '安规检测', '商检']
-  // 优先使用已下线/已上线的真实条码构造检测记录
   const usedBarcodes = db.barcode.filter(b => b.status === '已下线' || b.status === '已上线')
-  for (let i = 0; i < 20; i++) {
-    const cfg = db.inspectionConfig[i % db.inspectionConfig.length]
-    const item = checkItems[i % checkItems.length]
-    const isQuantitative = cfg.minValue !== 0 || cfg.maxValue !== 0
-    const measured = isQuantitative ? Number((cfg.minValue + Math.random() * (cfg.maxValue - cfg.minValue)).toFixed(2)) : ''
-    const pass = isQuantitative ? measured >= cfg.minValue && measured <= cfg.maxValue : Math.random() > 0.15
-    const bc = usedBarcodes[i % usedBarcodes.length]
-    db.inspectionRecord.push({
-      id: i + 1,
-      configId: cfg.id,
-      barcode: bc ? bc.barcode : `WH${pad(i + 1, 4)}`,
-      materialId: cfg.materialId,
-      materialName: cfg.materialName,
-      checkItem: item,
-      minValue: cfg.minValue,
-      maxValue: cfg.maxValue,
-      unit: cfg.unit,
-      measuredValue: measured,
-      result: pass ? '合格' : '不合格',
-      stationId: cfg.stationId,
-      stationName: cfg.stationName,
-      operator: ['张琪', '李英', '王刚', '陈静'][i % 4],
-      inspectTime: d(-i, 8 + (i % 10)),
-      remark: pass ? '' : '超标，需复检',
-    })
+  const snCount = Math.min(8, usedBarcodes.length)
+  let irId = 1
+  for (let s = 0; s < snCount; s++) {
+    const bc = usedBarcodes[s]
+    const materialId = bc.materialId
+    const material = db.material.find(m => m.id === materialId)
+    const materialName = material?.name || '—'
+    // 每个 SN 取 3~5 个检测项目
+    const itemCount = 3 + (s % 3)
+    const snHasFail = s % 3 === 2 // 每 3 个 SN 有 1 个含不合格项
+    for (let j = 0; j < itemCount; j++) {
+      const cfg = db.inspectionConfig.find(c => c.materialId === materialId) || db.inspectionConfig[j % db.inspectionConfig.length]
+      const item = checkItems[(s * 3 + j) % checkItems.length]
+      const isQuantitative = cfg.minValue !== 0 || cfg.maxValue !== 0
+      let measured = isQuantitative ? Number((cfg.minValue + Math.random() * (cfg.maxValue - cfg.minValue)).toFixed(2)) : ''
+      let pass = isQuantitative ? measured >= cfg.minValue && measured <= cfg.maxValue : Math.random() > 0.15
+      // 含不合格的 SN：强制第 2 项不合格
+      if (snHasFail && j === 1) { pass = false; if (isQuantitative) measured = cfg.maxValue * 1.2 }
+      db.inspectionRecord.push({
+        id: irId++,
+        barcode: bc.barcode,
+        materialId, materialName,
+        checkItem: item,
+        minValue: cfg.minValue, maxValue: cfg.maxValue, unit: cfg.unit,
+        measuredValue: measured,
+        result: pass ? '合格' : '不合格',
+        stationId: cfg.stationId, stationName: cfg.stationName,
+        operator: ['张琪', '李英', '王刚', '陈静'][s % 4],
+        inspectTime: d(-s, 8 + (s % 10)),
+        remark: pass ? '' : '超标，需复检',
+      })
+    }
   }
 
   return db
