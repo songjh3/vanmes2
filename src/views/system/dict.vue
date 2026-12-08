@@ -75,8 +75,8 @@
     </div>
 
     <!-- 字典类型弹窗 -->
-    <el-dialog v-model="typeDialog" :title="typeEditing ? '编辑字典类型' : '新增字典类型'" width="660px" append-to-body :close-on-click-modal="false">
-      <el-form :model="typeForm" label-width="90px">
+    <el-dialog v-model="typeDialog" :title="typeEditing ? '编辑字典类型' : '新增字典类型'" width="540px" append-to-body :close-on-click-modal="false">
+      <el-form :model="typeForm" label-width="90px" class="dict-type-form">
         <el-form-item label="类型名称"><el-input v-model="typeForm.name" placeholder="请输入字典类型名称" /></el-form-item>
         <el-form-item v-if="typeEditing" label="类型编码"><el-input v-model="typeForm.code" disabled /></el-form-item>
         <el-form-item label="备注"><el-input v-model="typeForm.remark" type="textarea" :rows="2" /></el-form-item>
@@ -85,24 +85,31 @@
     </el-dialog>
 
     <!-- 字典项弹窗 -->
-    <el-dialog v-model="itemDialog" :title="itemEditing ? '编辑字典项' : '新增字典项'" width="660px" append-to-body :close-on-click-modal="false">
-      <el-form :model="itemForm" label-width="90px">
-        <el-form-item label="字典类型">
-          <el-select v-model="itemForm.dictId" style="width: 100%" placeholder="请选择字典类型">
-            <el-option v-for="d in dicts" :key="d.id" :label="d.name" :value="d.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="标签"><el-input v-model="itemForm.label" placeholder="请输入标签" /></el-form-item>
-        <el-form-item label="值"><el-input v-model="itemForm.value" placeholder="请输入值" /></el-form-item>
-        <el-form-item label="UDF1 工序性质"><el-input-number v-model="itemForm.udf1" :min="0" :max="9" :controls="false" style="width: 100%" placeholder="0=过站 1=关键件站 2=检测站" /></el-form-item>
-        <div v-if="itemForm.udf1 !== undefined && itemForm.udf1 !== null" class="field-hint">0=普通过站 · 1=关键件站（关键件绑定） · 2=检测站（检测数据录入）</div>
-        <el-form-item label="排序"><el-input-number v-model="itemForm.sort" :min="0" :controls="false" style="width: 100%" /></el-form-item>
-        <el-form-item label="状态">
-          <el-radio-group v-model="itemForm.status">
-            <el-radio value="1">正常</el-radio>
-            <el-radio value="0">停用</el-radio>
-          </el-radio-group>
-        </el-form-item>
+    <el-dialog v-model="itemDialog" :title="itemEditing ? '编辑字典项' : '新增字典项'" width="600px" append-to-body :close-on-click-modal="false">
+      <el-form :model="itemForm" label-width="100px" class="dict-item-form">
+        <div class="dict-item-grid">
+          <el-form-item label="字典类型">
+            <el-select v-model="itemForm.dictId" style="width: 100%" placeholder="请选择字典类型">
+              <el-option v-for="d in dicts" :key="d.id" :label="d.name" :value="d.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="标签"><el-input v-model="itemForm.label" placeholder="请输入标签" /></el-form-item>
+          <el-form-item label="值"><el-input v-model="itemForm.value" placeholder="请输入值" /></el-form-item>
+          <el-form-item label="UDF1 工序性质">
+            <el-select v-model="itemForm.udf1" clearable style="width: 100%" placeholder="不选则默认过站">
+              <el-option label="过站（普通过站）" :value="0" />
+              <el-option label="关键件站（关键件绑定）" :value="1" />
+              <el-option label="检测站（检测数据录入）" :value="2" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="排序"><el-input-number v-model="itemForm.sort" :min="0" :controls="false" style="width: 100%" /></el-form-item>
+          <el-form-item label="状态">
+            <el-radio-group v-model="itemForm.status">
+              <el-radio value="1">正常</el-radio>
+              <el-radio value="0">停用</el-radio>
+            </el-radio-group>
+          </el-form-item>
+        </div>
       </el-form>
       <template #footer><el-button @click="itemDialog = false">取消</el-button><el-button type="primary" @click="saveItem">保存</el-button></template>
     </el-dialog>
@@ -204,6 +211,8 @@ onMounted(loadTypes)
 .head-actions { display: flex; gap: 8px; }
 .dict-left :deep(.el-table__row) { cursor: pointer; }
 .dict-left :deep(.el-table__row.current-row) { background: var(--brand-50); }
-.field-hint { font-size: 11px; color: var(--steel-500); margin-top: 4px; }
-@media (max-width: 800px) { .dict-layout { grid-template-columns: 1fr; } }
+.dict-item-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.dict-item-grid .el-form-item { margin-bottom: 16px; }
+.dict-item-grid .el-form-item:first-child { grid-column: 1 / -1; }
+@media (max-width: 800px) { .dict-layout { grid-template-columns: 1fr; } .dict-item-grid { grid-template-columns: 1fr; } }
 </style>
