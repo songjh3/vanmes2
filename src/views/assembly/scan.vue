@@ -254,25 +254,53 @@ async function submitScan() {
     form.barcode = ''
     loadRecords()
 
-    // 过站检测：物料命中检测配置时弹窗录入检测数据
-    checkInspection(rec)
+    // 收集过站/上线后需要弹出的对话框队列（关键件 + 检测）
+    const dialogQueue: Array<'keypart' | 'inspection'> = []
 
-    // 下线装箱：每满 N 个弹窗扫描容器编码绑定
-    checkOfflineBatch(rec)
-
-    // 上线且工站工序 + 主物料命中关键件配置 → 弹出关键件绑定窗口
-    const configs = form.opType === '上线'
+    // 上线/过站且工站工序 + 主物料命中关键件配置 → 弹出关键件绑定窗口
+    const configs = (form.opType === '上线' || form.opType === '过站')
       ? keyPartConfigs.value.filter(c => c.status === '1' && stationProcess.value.includes(c.processType) && Number(c.mainMaterialId) === Number(rec.materialId))
       : []
     if (configs.length && hasPerm('assembly:scan:keypart')) {
-      lastScan.value = rec
-      keyRows.value = configs.map(c => ({
-        configId: c.id, materialId: c.childMaterialId,
-        materialName: refLabel('material', c.childMaterialId),
-        processType: c.processType, keyPartBarcode: '',
-      }))
-      keyDialog.value = true
+      dialogQueue.push('keypart')
     }
+    // 过站且有检测配置时也加入队列
+    if (form.opType === '过站' && inspectionConfigs.value.some(c => c.status === '1' && Number(c.materialId) === Number(rec.materialId))) {
+      dialogQueue.push('inspection')
+    }
+
+    // 按队列依次弹出对话框
+    if (dialogQueue.length > 0) {
+      const showNext = () => {
+        const next = dialogQueue.shift()
+        if (!next) return
+        if (next === 'keypart') {
+          lastScan.value = rec
+          keyRows.value = configs.map(c => ({
+            configId: c.id, materialId: c.childMaterialId,
+            materialName: refLabel('material', c.childMaterialId),
+            processType: c.processType, keyPartBarcode: '',
+          }))
+          keyDialog.value = true
+          // 关键件弹窗关闭后继续下一个
+          watch(keyDialog, (v, old) => { if (old && !v) showNext() }, { once: true })
+        } else if (next === 'inspection') {
+          inspectLastScan.value = rec
+          const ic = inspectionConfigs.value.filter(c => c.status === '1' && Number(c.materialId) === Number(rec.materialId))
+          inspectRows.value = ic.map(c => ({
+            configId: c.id, checkItem: c.checkItem,
+            minValue: c.minValue, maxValue: c.maxValue, unit: c.unit || '',
+            measuredValue: '', judged: false, pass: false,
+          }))
+          inspectDialog.value = true
+          watch(inspectDialog, (v, old) => { if (old && !v) showNext() }, { once: true })
+        }
+      }
+      showNext()
+    }
+
+    // 下线装箱：每满 N 个弹窗扫描容器编码绑定
+    checkOfflineBatch(rec)
   } finally { scanning.value = false }
 }
 
@@ -362,25 +390,6 @@ const inspectOverallResult = computed(() => {
   return { ok: allPass }
 })
 const canSubmitInspection = computed(() => inspectRows.value.length > 0 && inspectRows.value.every(r => r.judged))
-
-/** 过站扫码成功后：检查物料是否命中检测配置 */
-function checkInspection(rec: Entity) {
-  if (form.opType !== '过站') return
-  const configs = inspectionConfigs.value.filter(c => c.status === '1' && Number(c.materialId) === Number(rec.materialId))
-  if (!configs.length) return
-  inspectLastScan.value = rec
-  inspectRows.value = configs.map(c => ({
-    configId: c.id,
-    checkItem: c.checkItem,
-    minValue: c.minValue,
-    maxValue: c.maxValue,
-    unit: c.unit || '',
-    measuredValue: '',
-    judged: false,
-    pass: false,
-  }))
-  inspectDialog.value = true
-}
 
 /** 录入实测值时自动判定单项 */
 function onInspectInput(row: any) {
