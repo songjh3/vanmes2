@@ -60,7 +60,9 @@
             <el-tag :type="row.result === '合格' ? 'success' : 'danger'" size="small" effect="plain">{{ row.result }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="stationName" label="工站" minWidth="150" show-overflow-tooltip />
+        <el-table-column label="工站" minWidth="240" show-overflow-tooltip>
+          <template #default="{ row }">{{ stationPath(row.stationId) }}</template>
+        </el-table-column>
         <el-table-column prop="operator" label="检测人" width="90" />
         <el-table-column prop="inspectTime" label="检测时间" width="145" />
         <template #empty><div class="empty-hint"><strong>暂无记录</strong>调整筛选条件或执行检测作业</div></template>
@@ -90,6 +92,25 @@ const query = reactive<Record<string, any>>({ page: 1, pageSize: 10 })
 
 const checkItems = ['卤检1', '卤检2', '外观检测', '检大漏', '抽真空', '冷媒充注', '安规检测', '商检']
 
+/** 由工站 ID 反查完整归属路径：工厂/车间/产线/工站 */
+function stationPath(stationId: any): string {
+  if (!stationId) return '—'
+  const station = all_stations.value.find(s => Number(s.id) === Number(stationId))
+  if (!station) return '—'
+  const line = all_lines.value.find(l => Number(l.id) === Number(station.lineId))
+  if (!line) return station.name || '—'
+  const workshop = all_workshops.value.find(w => Number(w.id) === Number(line.workshopId))
+  if (!workshop) return line.name + ' / ' + (station.name || '—')
+  const factory = all_factories.value.find(f => Number(f.id) === Number(workshop.factoryId))
+  const fName = factory ? factory.name : '—'
+  return `${fName} / ${workshop.name} / ${line.name} / ${station.name || '—'}`
+}
+
+const all_stations = ref<Entity[]>([])
+const all_lines = ref<Entity[]>([])
+const all_workshops = ref<Entity[]>([])
+const all_factories = ref<Entity[]>([])
+
 async function load() {
   loading.value = true
   try {
@@ -111,6 +132,7 @@ function handleReset() {
 async function exportData() {
   const res = await all('inspectionRecord')
   if (res.code !== 200) return
+  const exportRows = res.data.map((r: Entity) => ({ ...r, stationPath: stationPath(r.stationId) }))
   exportCSV('生产检测记录', [
     { label: 'SN 条码', prop: 'barcode' },
     { label: '物料', prop: 'materialName' },
@@ -120,16 +142,22 @@ async function exportData() {
     { label: '单位', prop: 'unit' },
     { label: '实测值', prop: 'measuredValue' },
     { label: '判定结果', prop: 'result' },
-    { label: '工站', prop: 'stationName' },
+    { label: '工站', prop: 'stationPath' },
     { label: '检测人', prop: 'operator' },
     { label: '检测时间', prop: 'inspectTime' },
     { label: '备注', prop: 'remark' },
-  ], res.data)
+  ], exportRows)
   ElMessage.success(`已导出 ${res.data.length} 条记录`)
 }
 onMounted(async () => {
-  const res = await all('material')
-  materials.value = res.data
+  const [matRes, stRes, lnRes, wsRes, fcRes] = await Promise.all([
+    all('material'), all('station'), all('line'), all('workshop'), all('factory'),
+  ])
+  materials.value = matRes.data
+  all_stations.value = stRes.data
+  all_lines.value = lnRes.data
+  all_workshops.value = wsRes.data
+  all_factories.value = fcRes.data
   load()
 })
 </script>
