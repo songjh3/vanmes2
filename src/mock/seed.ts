@@ -892,14 +892,14 @@ export function createSeedData(): DBShape {
     { id: 6, username: 'liuwei', password: '123456', realName: '刘伟', deptId: 6, roleIds: [2], phone: '13800000006', status: '0', dataPermissions: dp([], [], [], []) },
   ]
 
-  const dictDefs: Array<[string, string, Array<[string, string]>]> = [
+  const dictDefs: Array<[string, string, Array<[string, string, number?]>]> = [
     ['material_type', '物料类型', [['成品', '成品'], ['关键件', '关键件'], ['普通件', '普通件'], ['原材料', '原材料']]],
     ['order_status', '工单状态', [['待生产', '待生产'], ['生产中', '生产中'], ['已完成', '已完成'], ['已关闭', '已关闭']]],
     ['scan_type', '扫码类型', [['上线', '上线'], ['过站', '过站'], ['下线', '下线']]],
     ['check_result', '点检结果', [['正常', '正常'], ['异常', '异常']]],
     ['process_type', '工序', [
-      ['上料', '上料'], ['钣金', '钣金'], ['焊接', '焊接'], ['注塑', '注塑'],
-      ['装配', '装配'], ['检测', '检测'], ['包装', '包装'], ['入库', '入库'],
+      ['上料', '上料', 0], ['钣金', '钣金', 0], ['焊接', '焊接', 0], ['注塑', '注塑', 0],
+      ['装配', '装配', 1], ['检测', '检测', 2], ['包装', '包装', 0], ['入库', '入库', 0],
     ]],
     ['check_item', '检测项名称', [
       ['卤检1', '卤检1'], ['卤检2', '卤检2'], ['外观检测', '外观检测'], ['检大漏', '检大漏'],
@@ -912,7 +912,9 @@ export function createSeedData(): DBShape {
   dictDefs.forEach((dct, i) => {
     db.sysDict.push({ id: i + 1, code: dct[0], name: dct[1], status: '1', remark: '' })
     dct[2].forEach((item, k) => {
-      db.sysDictItem.push({ id: diId++, dictId: i + 1, label: item[0], value: item[1], sort: k + 1, status: '1' })
+      const dictItem: Entity = { id: diId++, dictId: i + 1, label: item[0], value: item[1], sort: k + 1, status: '1' }
+      if (item[2] !== undefined) dictItem.udf1 = item[2]
+      db.sysDictItem.push(dictItem)
     })
   })
 
@@ -942,13 +944,13 @@ export function createSeedData(): DBShape {
 
   /* ---------------- 检测配置 ---------------- */
   db.inspectionConfig = [
-    { id: 1, materialId: 1, materialName: '燃气热水器整机', checkItem: '卤检1', minValue: 0, maxValue: 0.05, unit: 'MPa', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '气密性检测' },
-    { id: 2, materialId: 1, materialName: '燃气热水器整机', checkItem: '外观检测', minValue: 0, maxValue: 0, unit: '', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '外观全检' },
-    { id: 3, materialId: 1, materialName: '燃气热水器整机', checkItem: '检大漏', minValue: 0, maxValue: 0.01, unit: 'MPa', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '大漏检测' },
-    { id: 4, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '冷媒充注', minValue: 450, maxValue: 550, unit: 'g', stationId: 12, stationName: '总装二线·检测站', status: '1', remark: '冷媒定量充注' },
-    { id: 5, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '抽真空', minValue: -0.1, maxValue: 0, unit: 'MPa', stationId: 12, stationName: '总装二线·检测站', status: '1', remark: '真空度检测' },
-    { id: 6, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '安规检测', minValue: 0, maxValue: 0, unit: '', stationId: 12, stationName: '总装二线·检测站', status: '1', remark: '安全规范全检' },
-    { id: 7, materialId: 1, materialName: '燃气热水器整机', checkItem: '商检', minValue: 0, maxValue: 0, unit: '', stationId: 6, stationName: '总装一线·检测站', status: '1', remark: '商检项目' },
+    { id: 1, materialId: 1, materialName: '燃气热水器整机', checkItem: '卤检1', minValue: 0, maxValue: 0.05, unit: 'MPa', processType: '检测', status: '1', remark: '气密性检测' },
+    { id: 2, materialId: 1, materialName: '燃气热水器整机', checkItem: '外观检测', minValue: 0, maxValue: 0, unit: '', processType: '检测', status: '1', remark: '外观全检' },
+    { id: 3, materialId: 1, materialName: '燃气热水器整机', checkItem: '检大漏', minValue: 0, maxValue: 0.01, unit: 'MPa', processType: '检测', status: '1', remark: '大漏检测' },
+    { id: 4, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '冷媒充注', minValue: 450, maxValue: 550, unit: 'g', processType: '检测', status: '1', remark: '冷媒定量充注' },
+    { id: 5, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '抽真空', minValue: -0.1, maxValue: 0, unit: 'MPa', processType: '检测', status: '1', remark: '真空度检测' },
+    { id: 6, materialId: 2, materialName: '燃气壁挂炉整机', checkItem: '安规检测', minValue: 0, maxValue: 0, unit: '', processType: '检测', status: '1', remark: '安全规范全检' },
+    { id: 7, materialId: 1, materialName: '燃气热水器整机', checkItem: '商检', minValue: 0, maxValue: 0, unit: '', processType: '检测', status: '1', remark: '商检项目' },
   ]
 
   /* ---------------- 生产检测记录（一个 SN 多个检测项目） ---------------- */

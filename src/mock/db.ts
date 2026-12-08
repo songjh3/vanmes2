@@ -170,6 +170,12 @@ function load(): DBShape {
         if (!Array.isArray(parsed.containerBind)) parsed.containerBind = []
         // 版本迁移：补齐「检测配置」表与「检测项名称」字典
         if (!Array.isArray(parsed.inspectionConfig)) parsed.inspectionConfig = seedLatest.inspectionConfig || []
+        // 版本迁移：检测配置 stationId/stationName → processType
+        const insCfgs: Entity[] = Array.isArray(parsed.inspectionConfig) ? parsed.inspectionConfig : []
+        if (insCfgs.some(c => c.stationId !== undefined)) {
+          insCfgs.forEach(c => { c.processType = '检测'; delete c.stationId; delete c.stationName })
+          parsed.inspectionConfig = insCfgs
+        }
         // 版本迁移：补齐「生产检测记录」表
         if (!Array.isArray(parsed.inspectionRecord)) parsed.inspectionRecord = seedLatest.inspectionRecord || []
         // 版本迁移：补齐 inspectionRecord.barcode 字段（旧数据无条码）
@@ -200,6 +206,19 @@ function load(): DBShape {
             parsed.sysDictItem = items
           }
           parsed.sysDict = dicts2
+        }
+        // 版本迁移：为 process_type 字典项补 udf1 属性（0=过站 1=关键件站 2=检测站）
+        const procDict2 = dicts2.find(d => d.code === 'process_type')
+        if (procDict2) {
+          const procItems: Entity[] = Array.isArray(parsed.sysDictItem) ? parsed.sysDictItem : []
+          const seedProcItems = createSeedData().sysDictItem.filter(i => i.dictId === procDict2.id)
+          procItems.forEach(item => {
+            if (item.dictId === Number(procDict2.id) && item.udf1 === undefined) {
+              const seedItem = seedProcItems.find(si => si.value === item.value)
+              if (seedItem) item.udf1 = seedItem.udf1
+            }
+          })
+          parsed.sysDictItem = procItems
         }
         // 版本迁移：部门补齐 orderNum / phone / email 字段
         const depts: Entity[] = Array.isArray(parsed.sysDept) ? parsed.sysDept : []

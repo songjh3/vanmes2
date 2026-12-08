@@ -169,7 +169,7 @@ async function loadAll() {
     if (dict) {
       const ires = await all('sysDictItem', { dictId: dict.id })
       processOptions.value = ires.data
-        .filter(i => i.status !== '0')
+        .filter(i => i.status !== '0' && Number(i.udf1) === 1)
         .sort((a, b) => Number(a.sort) - Number(b.sort))
         .map(i => ({ label: i.label, value: i.value }))
     }

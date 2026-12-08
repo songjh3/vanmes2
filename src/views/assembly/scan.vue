@@ -257,15 +257,20 @@ async function submitScan() {
     // 收集过站/上线后需要弹出的对话框队列（关键件 + 检测）
     const dialogQueue: Array<'keypart' | 'inspection'> = []
 
-    // 上线/过站且工站工序 + 主物料命中关键件配置 → 弹出关键件绑定窗口
-    const configs = (form.opType === '上线' || form.opType === '过站')
-      ? keyPartConfigs.value.filter(c => c.status === '1' && stationProcess.value.includes(c.processType) && Number(c.mainMaterialId) === Number(rec.materialId))
+    // 按工序 udf1 分流：udf1=1 → 关键件站，udf1=2 → 检测站
+    const stationProcessList = stationProcess.value // ["装配", "检测", ...]
+    const hasKeyPartStation = stationProcessList.some(p => processUdf1Map.value[p] === 1)
+    const hasInspectStation = stationProcessList.some(p => processUdf1Map.value[p] === 2)
+
+    // 关键件：工站工序含 udf1=1 且命中关键件配置
+    const configs = (form.opType === '上线' || form.opType === '过站') && hasKeyPartStation
+      ? keyPartConfigs.value.filter(c => c.status === '1' && stationProcessList.includes(c.processType) && Number(c.mainMaterialId) === Number(rec.materialId))
       : []
     if (configs.length && hasPerm('assembly:scan:keypart')) {
       dialogQueue.push('keypart')
     }
-    // 过站且有检测配置时也加入队列
-    if (form.opType === '过站' && inspectionConfigs.value.some(c => c.status === '1' && Number(c.materialId) === Number(rec.materialId))) {
+    // 检测：工站工序含 udf1=2 且物料命中检测配置
+    if (form.opType === '过站' && hasInspectStation && inspectionConfigs.value.some(c => c.status === '1' && Number(c.materialId) === Number(rec.materialId))) {
       dialogQueue.push('inspection')
     }
 
@@ -381,6 +386,7 @@ function skipContainerBind() {
 
 /* ---------------- 过站检测录入 ---------------- */
 const inspectionConfigs = ref<Entity[]>([])
+const processUdf1Map = ref<Record<string, number>>({})
 const inspectDialog = ref(false)
 const inspectRows = ref<any[]>([])
 const inspectLastScan = ref<Entity | null>(null)
@@ -445,10 +451,17 @@ function skipInspection() {
 }
 
 onMounted(async () => {
-  const [l, s, c, k, ic] = await Promise.all([all('line'), all('station'), all('containerType'), all('keyPartConfig'), all('inspectionConfig')])
+  const [l, s, c, k, ic, dicts, dictItems] = await Promise.all([all('line'), all('station'), all('containerType'), all('keyPartConfig'), all('inspectionConfig'), all('sysDict'), all('sysDictItem')])
   lines.value = l.data.filter(x => x.status === '1'); stations.value = s.data
   containerTypes.value = c.data; keyPartConfigs.value = k.data
   inspectionConfigs.value = ic.data
+  // 构建工序 → udf1 映射（0=过站 1=关键件站 2=检测站）
+  const procDict = dicts.data.find(d => d.code === 'process_type')
+  if (procDict) {
+    const map: Record<string, number> = {}
+    dictItems.data.filter(i => String(i.dictId) === String(procDict.id)).forEach(i => { map[i.value] = Number(i.udf1) ?? 0 })
+    processUdf1Map.value = map
+  }
   overflowCheck.value = param('OVERFLOW_CHECK', '1')
   offlineBatchThreshold.value = Number(param('OFFLINE_CONTAINER_BATCH', '0')) || 0
   const first = stationOptions.value[0]

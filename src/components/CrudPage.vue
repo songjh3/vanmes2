@@ -185,6 +185,8 @@ export interface CrudColumn {
   options?: Option[]
   /** 选项取自数据字典（sysDict.code），下拉与列表展示同源 */
   dictCode?: string
+  /** 按 udf1 过滤字典项（仅 dictCode 生效）：0=过站 1=关键件站 2=检测站 */
+  dictUdf1?: number
   /** 多选模式：列表以 Tag 展示多个值，存储为逗号分隔字符串 */
   multi?: boolean
   sortable?: boolean
@@ -204,6 +206,8 @@ export interface CrudField {
   refField?: string
   /** 选项取自数据字典（sysDict.code），而非硬编码 */
   dictCode?: string
+  /** 按 udf1 过滤字典项（仅 dictCode 生效）：0=过站 1=关键件站 2=检测站 */
+  dictUdf1?: number
   /** type='cascade'：逐层归属选择，v-model 绑定叶子外键 */
   steps?: CascadeStep[]
   required?: boolean
@@ -289,11 +293,11 @@ const rules = computed(() => {
 })
 
 function colOptions(col: CrudColumn): Option[] {
-  if (col.dictCode) return optionCache[`dict:${col.dictCode}`] || []
+  if (col.dictCode) return optionCache[`dict:${col.dictCode}:${col.dictUdf1 ?? ''}`] || []
   return col.options || []
 }
 function resolvedOptions(f: any): Option[] {
-  if (f.dictCode) return optionCache[`dict:${f.dictCode}`] || []
+  if (f.dictCode) return optionCache[`dict:${f.dictCode}:${f.dictUdf1 ?? ''}`] || []
   if (typeof f.options === 'string') return optionCache[f.options] || []
   if (f.options) return f.options
   if (f.refResource) return optionCache[`${f.refResource}:${f.refField || 'name'}${f.labelFormat ? ':' + f.labelFormat : ''}`] || []
@@ -338,13 +342,23 @@ async function loadOptions() {
   if (dicts.size) {
     tasks.push((async () => {
       const [dres, ires] = await Promise.all([apiAll('sysDict'), apiAll('sysDictItem')])
-      for (const code of dicts) {
-        const cacheKey = `dict:${code}`
+      // 收集所有 dictCode + dictUdf1 组合（同一 dictCode 可能被不同 udf1 过滤使用）
+      const combos = new Set<string>()
+      const collectCombos = (fields: any[] = []) => fields.forEach(f => {
+        if (f.dictCode) combos.add(`${f.dictCode}:${f.dictUdf1 ?? ''}`)
+      })
+      collectCombos(props.config.form)
+      collectCombos(props.config.search)
+      props.config.columns.forEach(c => { if (c.dictCode) combos.add(`${c.dictCode}:${c.dictUdf1 ?? ''}`) })
+      for (const combo of combos) {
+        const cacheKey = `dict:${combo}`
         if (optionCache[cacheKey]) continue
+        const [code, udf1Str] = combo.split(':')
         const dict = dres.data.find(d => d.code === code)
         optionCache[cacheKey] = dict
           ? [...ires.data]
               .filter(i => String(i.dictId) === String(dict.id) && i.status !== '0')
+              .filter(i => udf1Str === '' || String(i.udf1) === udf1Str)
               .sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0))
               .map(i => ({ label: i.label, value: i.value }))
           : []
